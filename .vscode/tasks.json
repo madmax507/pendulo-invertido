@@ -1,0 +1,41 @@
+{
+  // Ejecutar con Ctrl+Shift+P → "Tasks: Run Task"
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Simulación: correr todo (PNG + GIF)",
+      "type": "shell",
+      "command": "${workspaceFolder}/simulacion/.venv/Scripts/python.exe",
+      "args": ["simular.py"],
+      "options": { "cwd": "${workspaceFolder}/simulacion" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Simulación: solo gráficas y verificación",
+      "type": "shell",
+      "command": "${workspaceFolder}/simulacion/.venv/Scripts/python.exe",
+      "args": ["simular.py", "--sin-gif"],
+      "options": { "cwd": "${workspaceFolder}/simulacion" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Interfaz marimo (editar)",
+      "type": "shell",
+      "command": "${workspaceFolder}/simulacion/.venv/Scripts/python.exe",
+      "args": ["-m", "marimo", "edit", "app_marimo.py"],
+      "options": { "cwd": "${workspaceFolder}/simulacion" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Interfaz marimo (solo app)",
+      "type": "shell",
+      "command": "${workspaceFolder}/simulacion/.venv/Scripts/python.exe",
+      "args": ["-m", "marimo", "run", "app_marimo.py"],
+      "options": { "cwd": "${workspaceFolder}/simulacion" },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}
