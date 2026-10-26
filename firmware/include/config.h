@@ -1,0 +1,37 @@
+// Configuración de hardware y firmware. Los parámetros del modelo y las ganancias vienen de la
+// simulación (parametros_sim.h, generado por simulacion/exportar_firmware.py).
+#pragma once
+
+#include <math.h>
+#include "parametros_sim.h"
+
+// ---------------- Pines (ver hardware/README.md) ----------------
+constexpr int PIN_STEP = 25;     // A4988 STEP (debe ser GPIO < 32: se escribe por registro en la ISR)
+constexpr int PIN_DIR = 26;      // A4988 DIR  (también < 32)
+constexpr int PIN_EN = 27;       // A4988 ENABLE, activo en bajo
+constexpr int PIN_ENC_A = 32;    // encoder fase A
+constexpr int PIN_ENC_B = 33;    // encoder fase B
+
+// ---------------- Motor y encoder ----------------
+constexpr float PI_F = 3.14159265358979f;
+constexpr int PASOS_POR_VUELTA = 3200;        // 200 pasos × microstepping 1/16
+constexpr int CUENTAS_POR_VUELTA = 4000;      // 1000 PPR × 4 (cuadratura)
+constexpr float RAD_POR_PASO = 2.0f * PI_F / PASOS_POR_VUELTA;
+constexpr float RAD_POR_CUENTA = 2.0f * PI_F / CUENTAS_POR_VUELTA;
+
+// Invertir si el sentido físico no coincide con la convención (ver modelado/README.md):
+//   θ positivo = antihorario visto desde arriba; α positivo = hacia donde apunta +θ (tangencial).
+constexpr bool DIR_INVERTIDA = false;         // true si al comandar +θ el brazo gira al revés
+constexpr bool ENCODER_INVERTIDO = false;     // true si al inclinarse el péndulo hacia +θ, α baja
+
+// ---------------- Generación de pulsos ----------------
+constexpr int ISR_HZ = 20000;                 // frecuencia de la ISR del temporizador de pasos
+constexpr float F_PASOS_MAX = 9000.0f;        // tope de pasos/s (la ISR da como máximo ISR_HZ/2)
+
+// ---------------- Estimación y seguridad ----------------
+constexpr float N_EST = 60.0f;                // polo del filtro de α̇ (swing-up y LQR) [rad/s]
+constexpr float SW_TIMEOUT_S = 15.0f;         // si el swing-up no captura en este tiempo, se apaga
+
+// ---------------- Comunicación ----------------
+constexpr unsigned long SERIAL_BAUD = 921600;
+constexpr int TELEMETRIA_DIV = 4;             // 1 muestra de cada 4 del lazo de 200 Hz → 50 Hz

@@ -18,6 +18,8 @@ aceleración $u=\ddot\theta$. Compara tres casos:
 | `simular.py` | Corre los casos A y B, guarda PNG y GIF en `resultados/` y **verifica** que el LQR estabiliza y que el swing-up funciona |
 | `animacion.py` | Animación matplotlib (vista superior + lateral) exportada como GIF |
 | `app_marimo.py` | Interfaz web interactiva (marimo + plotly): elegir inicio (abajo / arriba) y mover ganancias |
+| `exportar_firmware.py` | Genera `firmware/include/parametros_sim.h` (ganancias, K y P del LQR, parámetros del swing-up) |
+| `verificar_firmware.py` | Compila la lógica de control del firmware para el PC y la compara con Python (necesita `g++`/`clang++` o `pip install ziglang`) |
 | `resultados/` | Gráficas y GIFs generados |
 
 ## Instalación y uso en Windows (PowerShell)
