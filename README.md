@@ -44,7 +44,7 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 | Fase | Descripción | Estado |
 |---|---|---|
 | 1 | Estructura del repositorio | ✅ Hecha |
-| 2 | Simulación en Python (sin control, PID, LQR) | ⏳ Pendiente |
+| 2 | Simulación en Python (sin control, PID, LQR, swing-up desde abajo) + interfaz marimo/plotly | ✅ Hecha |
 | 3 | Firmware ESP32 (PCNT, STEP/DIR, lazo a 200 Hz) | ⏳ Pendiente |
 | 4 | Publicación en GitHub | ⏳ Pendiente |
 | — | Compra de hardware, montaje y sintonía real | ⏳ Pendiente |
