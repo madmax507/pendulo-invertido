@@ -39,10 +39,12 @@ void iniciar() {
     cfg.pulse_gpio_num = static_cast<gpio_num_t>(PIN_ENC_B);
     cfg.ctrl_gpio_num = static_cast<gpio_num_t>(PIN_ENC_A);
     cfg.channel = PCNT_CHANNEL_1;
+    // Mismos modos de nivel que el canal 0 (invertir con el control en bajo). Con KEEP/REVERSE
+    // cruzados los dos canales se anulan y el conteo neto queda en 0 al girar.
     cfg.pos_mode = PCNT_COUNT_INC;
     cfg.neg_mode = PCNT_COUNT_DEC;
-    cfg.lctrl_mode = PCNT_MODE_KEEP;
-    cfg.hctrl_mode = PCNT_MODE_REVERSE;
+    cfg.lctrl_mode = PCNT_MODE_REVERSE;
+    cfg.hctrl_mode = PCNT_MODE_KEEP;
     pcnt_unit_config(&cfg);
 
     // Filtro de glitches: ignora pulsos de menos de 100 ciclos de APB (80 MHz → 1.25 µs)
