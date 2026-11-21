@@ -48,7 +48,7 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 | 3 | Firmware ESP32 (PCNT, STEP/DIR, swing-up/PID/LQR, lazo a 200 Hz) | ✅ Compila y su lógica de control coincide con la simulación · ⚠️ sin probar en hardware |
 | 4 | Publicación en GitHub | ⏳ Pendiente |
 | — | Compra de hardware, montaje y sintonía real | ⏳ Pendiente |
-| — | Interfaz web WiFi para ajustar ganancias | 📝 TODO |
+| — | Interfaz web WiFi (celular) + auto-sintonía del PID | ✅ Escrita · ⚠️ sin probar en hardware |
 
 ## Créditos
 

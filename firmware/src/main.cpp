@@ -13,12 +13,15 @@
 // Puesta en marcha: encender con el brazo en la posición "home" (θ = 0, centrado) y el péndulo colgando
 // en reposo (α = π). El motor arranca deshabilitado; el comando 'g' inicia el swing-up.
 //
-// TODO (pendiente): interfaz web WiFi para ajustar las ganancias. Idea: servidor HTTP asíncrono
-//   (ESPAsyncWebServer) en una tarea aparte, con sliders de Kp/Ki/Kd y botones g/x/h, que escriba
-//   en g_pid y g_usaLQR igual que hoy hace el comando Serial. Ver firmware/README.md.
+// Interfaz web (web.cpp): el ESP32 crea la red WiFi "Pendulo-ESP32"; desde el celular se abre
+// http://192.168.4.1 para ver la gráfica en vivo, iniciar/parar, ajustar el PID y lanzar la
+// auto-sintonía (autosintonia.cpp). Ambas interfaces (Serial y web) usan las funciones de app.h.
 
 #include <Arduino.h>
+#include <Preferences.h>
 
+#include "app.h"
+#include "autosintonia.h"
 #include "config.h"
 #include "controlador.h"
 #include "encoder.h"
@@ -49,13 +52,15 @@ const char* nombreFalla(Falla f) {
     }
 }
 
-struct Muestra {
-    uint32_t t_ms;
-    uint8_t modo;
-    float alfa, alfad, theta, thetad, u, f_pasos;
-};
+using Muestra = app::Muestra;
 
 QueueHandle_t g_cola = nullptr;           // lazo de control → loop() (telemetría)
+
+// Historial circular para la interfaz web (50 Hz, ~10 s)
+constexpr uint32_t HIST = 512;
+Muestra g_hist[HIST];
+uint32_t g_histTotal = 0;                 // muestras escritas desde el arranque
+portMUX_TYPE g_histMux = portMUX_INITIALIZER_UNLOCKED;
 
 // Compartido entre tareas (escrituras de 32 bits o menos: atómicas en el ESP32)
 volatile Modo g_modo = Modo::ESPERA;
@@ -64,7 +69,8 @@ volatile char g_comando = 0;              // loop() → lazo: 'g' (iniciar), 'x'
 volatile bool g_usaLQR = false;           // controlador de balanceo: false = PID, true = LQR
 volatile uint32_t g_sobretiempos = 0;     // veces que el lazo tardó más que su periodo
 
-ctrl::PID g_pid;                          // ganancias ajustables por Serial
+ctrl::PID g_pid;                          // ganancias ajustables por Serial / web
+autosint::Sintonizador g_auto;            // auto-sintonía del PID (corre dentro del lazo de control)
 
 // Estado interno del lazo (solo lo toca la tarea de control)
 float g_v = 0.0f;                         // velocidad del brazo comandada [rad/s] (integral de u)
@@ -108,6 +114,21 @@ void atenderComando(char c, const ctrl::Estado& x) {
                 g_modo = (fabsf(x.alfa) < sim::ALFA_SEGURIDAD) ? Modo::BALANCEO : Modo::SWINGUP;
             }
             break;
+        case 'a':                                     // auto-sintonía: solo mientras ya balancea
+            if (modo == Modo::BALANCEO && !g_auto.activo()) {
+                g_usaLQR = false;
+                g_auto.iniciar(sim::TS, g_pid.kp, g_pid.ki, g_pid.kd);
+            }
+            break;
+        case 'b':                                     // detener la auto-sintonía (quedan las mejores)
+            if (g_auto.activo()) {
+                float g[3];
+                g_auto.abortar("detenida por el usuario", g);
+                g_pid.kp = g[0];
+                g_pid.ki = g[1];
+                g_pid.kd = g[2];
+            }
+            break;
         default:
             break;
     }
@@ -143,6 +164,16 @@ void pasoControl() {
         modo = g_modo;
     }
 
+    // --- Auto-sintonía: si el péndulo dejó de balancear con PID, se cancela con las mejores ganancias ---
+    if (g_auto.activo() && (modo != Modo::BALANCEO || g_usaLQR)) {
+        float g[3];
+        g_auto.abortar(g_usaLQR ? "cancelada: se cambió a LQR"
+                                : "cancelada: el péndulo cayó o se detuvo (quedan las mejores ganancias)", g);
+        g_pid.kp = g[0];
+        g_pid.ki = g[1];
+        g_pid.kd = g[2];
+    }
+
     // --- Control ---
     float u = 0.0f;
     if (modo == Modo::SWINGUP) {
@@ -157,7 +188,19 @@ void pasoControl() {
         }
     }
     if (modo == Modo::BALANCEO) {
-        u = g_usaLQR ? ctrl::lqr(x) : g_pid.calcular(x);
+        if (g_usaLQR) {
+            u = ctrl::lqr(x);
+        } else {
+            if (g_auto.activo()) {
+                float g[3] = {g_pid.kp, g_pid.ki, g_pid.kd};
+                g_auto.paso(x.alfa, x.alfad, g);
+                g_pid.kp = g[0];
+                g_pid.ki = g[1];
+                g_pid.kd = g[2];
+            }
+            // PID sobre α + centrado suave del brazo (sin él, el brazo deriva hasta el límite; ver config.h)
+            u = g_pid.calcular(x) + PID_KTH * x.theta + PID_KTHD * x.thetad;
+        }
     }
 
     // --- Actuación: u (aceleración) se integra a velocidad y de ahí a frecuencia de pasos ---
@@ -173,10 +216,16 @@ void pasoControl() {
 
     // --- Telemetría (decimada; en ESPERA solo 5 Hz para no saturar el puerto) ---
     const bool enMarcha = (modo == Modo::SWINGUP || modo == Modo::BALANCEO);
-    if ((enMarcha && g_tick % TELEMETRIA_DIV == 0) || g_tick % static_cast<uint32_t>(sim::FS / 5) == 0) {
+    if (g_tick % TELEMETRIA_DIV == 0) {
         const Muestra m{millis(), static_cast<uint8_t>(modo), x.alfa, x.alfad, x.theta, x.thetad, u,
                         fabsf(g_v) * PASOS_POR_VUELTA / (2.0f * PI_F)};
-        xQueueSend(g_cola, &m, 0);                    // si la cola está llena se descarta (no bloquea)
+        portENTER_CRITICAL(&g_histMux);               // historial para la web: siempre a 50 Hz
+        g_hist[g_histTotal % HIST] = m;
+        ++g_histTotal;
+        portEXIT_CRITICAL(&g_histMux);
+        if (enMarcha || g_tick % static_cast<uint32_t>(sim::FS / 5) == 0) {
+            xQueueSend(g_cola, &m, 0);                // Serial; si la cola está llena se descarta
+        }
     }
 
     if (micros() - inicio_us > static_cast<uint32_t>(sim::TS * 1e6f)) ++g_sobretiempos;
@@ -199,6 +248,9 @@ void imprimirAyuda() {
     Serial.println("#   x = paro (motor apagado)   h = home (theta=0, alfa=180 colgando; solo en reposo)");
     Serial.println("#   p = balanceo con PID       l = balanceo con LQR       ? = estado");
     Serial.println("#   kp <v> | ki <v> | kd <v> = ajustar ganancias del PID");
+    Serial.println("#   a = auto-sintonia del PID (con el pendulo balanceando)   b = detenerla");
+    Serial.println("#   r = ganancias de la simulación   s = guardar ganancias en la flash (motor parado)");
+    Serial.printf("# Web: red WiFi \"%s\" (clave %s) -> http://192.168.4.1\n", WIFI_NOMBRE, WIFI_CLAVE);
     Serial.println("# Telemetria CSV: t_ms,modo,alfa_deg,alfad_rad_s,theta_deg,thetad_rad_s,u_rad_s2,f_pasos_hz");
     Serial.println("# modo: 0=ESPERA 1=SWINGUP 2=BALANCEO 3=FALLO");
 }
@@ -211,8 +263,14 @@ void imprimirEstado() {
 
 void procesarLinea(char* linea) {
     float valor = 0.0f;
-    if (strcmp(linea, "g") == 0 || strcmp(linea, "x") == 0 || strcmp(linea, "h") == 0) {
-        g_comando = linea[0];
+    if (strcmp(linea, "g") == 0 || strcmp(linea, "x") == 0 || strcmp(linea, "h") == 0 ||
+        strcmp(linea, "a") == 0 || strcmp(linea, "b") == 0) {
+        app::comando(linea[0]);
+    } else if (strcmp(linea, "r") == 0) {
+        app::gananciasSimulacion();
+        imprimirEstado();
+    } else if (strcmp(linea, "s") == 0) {
+        Serial.println(app::guardarGanancias() ? "# ganancias guardadas" : "# primero detén el motor (x)");
     } else if (strcmp(linea, "p") == 0) {
         g_usaLQR = false;
         imprimirEstado();
@@ -222,13 +280,13 @@ void procesarLinea(char* linea) {
     } else if (strcmp(linea, "?") == 0) {
         imprimirEstado();
     } else if (sscanf(linea, "kp %f", &valor) == 1) {
-        g_pid.kp = valor;
+        app::ganancias(valor, g_pid.ki, g_pid.kd);
         imprimirEstado();
     } else if (sscanf(linea, "ki %f", &valor) == 1) {
-        g_pid.ki = valor;
+        app::ganancias(g_pid.kp, valor, g_pid.kd);
         imprimirEstado();
     } else if (sscanf(linea, "kd %f", &valor) == 1) {
-        g_pid.kd = valor;
+        app::ganancias(g_pid.kp, g_pid.ki, valor);
         imprimirEstado();
     } else {
         Serial.println("# comando desconocido");
@@ -258,6 +316,15 @@ void imprimirTelemetria() {
     }
 }
 
+void avisarAutosintonia() {
+    static autosint::Fase previa = autosint::Fase::INACTIVO;
+    const autosint::Fase actual = g_auto.fase();
+    if (actual == previa) return;
+    previa = actual;
+    Serial.printf("# auto-sintonia: %s\n", g_auto.mensaje());
+    if (actual == autosint::Fase::TERMINADO || actual == autosint::Fase::ABORTADO) imprimirEstado();
+}
+
 void avisarCambioDeModo() {
     static Modo previo = Modo::ESPERA;
     const Modo actual = g_modo;
@@ -270,13 +337,91 @@ void avisarCambioDeModo() {
     previo = actual;
 }
 
+bool motorQuieto() { return g_modo == Modo::ESPERA || g_modo == Modo::FALLO; }
+
+void cargarGanancias() {
+    Preferences prefs;
+    if (!prefs.begin("pendulo", true)) return;        // aún no hay nada guardado
+    g_pid.kp = prefs.getFloat("kp", g_pid.kp);
+    g_pid.ki = prefs.getFloat("ki", g_pid.ki);
+    g_pid.kd = prefs.getFloat("kd", g_pid.kd);
+    prefs.end();
+}
+
 }  // namespace
+
+// ---------------- app.h: lo que usan Serial y la web ----------------
+namespace app {
+
+Resumen resumen() {
+    Resumen r;
+    r.modo = static_cast<uint8_t>(g_modo);
+    r.nombreModo = nombreModo(g_modo);
+    r.falla = nombreFalla(g_falla);
+    r.lqr = g_usaLQR;
+    r.kp = g_pid.kp;
+    r.ki = g_pid.ki;
+    r.kd = g_pid.kd;
+    r.sobretiempos = g_sobretiempos;
+    r.autoFase = static_cast<uint8_t>(g_auto.fase());
+    r.autoRonda = g_auto.ronda();
+    r.autoPruebas = g_auto.pruebas();
+    r.autoJ0 = g_auto.jInicial();
+    r.autoJ = g_auto.jMejor();
+    r.autoMensaje = g_auto.mensaje();
+    return r;
+}
+
+void comando(char c) { g_comando = c; }      // lo atiende el lazo de control en su próximo tick
+
+void usarLQR(bool lqr) { g_usaLQR = lqr; }
+
+bool ganancias(float kp, float ki, float kd) {
+    if (g_auto.activo()) return false;
+    if (kp < 0 || ki < 0 || kd < 0) return false;
+    g_pid.kp = kp;
+    g_pid.ki = ki;
+    g_pid.kd = kd;
+    return true;
+}
+
+void gananciasSimulacion() { ganancias(sim::PID_KP, sim::PID_KI, sim::PID_KD); }
+
+bool guardarGanancias() {
+    // Escribir la flash detiene la caché de ambos núcleos unos milisegundos: solo con el motor parado
+    if (!motorQuieto()) return false;
+    Preferences prefs;
+    if (!prefs.begin("pendulo", false)) return false;
+    prefs.putFloat("kp", g_pid.kp);
+    prefs.putFloat("ki", g_pid.ki);
+    prefs.putFloat("kd", g_pid.kd);
+    prefs.end();
+    return true;
+}
+
+uint32_t historial(uint32_t desde, Muestra* out, uint32_t max, uint32_t* copiadas) {
+    portENTER_CRITICAL(&g_histMux);
+    const uint32_t total = g_histTotal;
+    uint32_t inicio = desde;
+    if (inicio > total) inicio = 0;                    // el ESP32 se reinició: empezar de nuevo
+    const uint32_t tope = (max < HIST) ? max : HIST;   // solo las más recientes que caben
+    if (total - inicio > tope) inicio = total - tope;
+    uint32_t n = 0;
+    for (uint32_t i = inicio; i < total; ++i) out[n++] = g_hist[i % HIST];
+    portEXIT_CRITICAL(&g_histMux);
+    *copiadas = n;
+    return total;
+}
+
+}  // namespace app
 
 void setup() {
     motor::iniciar();                  // lo primero: el motor queda deshabilitado
     Serial.begin(SERIAL_BAUD);
     encoder::iniciar();
+    cargarGanancias();                 // las guardadas con 's' o desde la web (si las hay)
     g_cola = xQueueCreate(64, sizeof(Muestra));
+    web::iniciar();                    // WiFi antes del lazo: su arranque escribe en la flash
     imprimirAyuda();
     imprimirEstado();
     xTaskCreatePinnedToCore(tareaControl, "control", 4096, nullptr, 5, nullptr, 1);
@@ -286,5 +431,6 @@ void loop() {
     leerSerial();
     imprimirTelemetria();
     avisarCambioDeModo();
+    avisarAutosintonia();
     vTaskDelay(pdMS_TO_TICKS(1));
 }

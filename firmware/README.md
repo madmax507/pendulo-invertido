@@ -75,6 +75,8 @@ pio device monitor           # monitor serie a 921600 baudios
 | `h` | *Home*: declara θ = 0 y α = π (solo en reposo) |
 | `p` / `l` | Balanceo con PID / con LQR |
 | `kp <v>`, `ki <v>`, `kd <v>` | Ajustar las ganancias del PID en caliente (ej. `kp 250`) |
+| `a` / `b` | Iniciar / detener la auto-sintonía del PID (con el péndulo balanceando) |
+| `r` / `s` | Ganancias de la simulación / guardarlas en la flash (con el motor parado) |
 | `?` | Estado actual |
 
 **Procedimiento de arranque:** (1) con el motor sin energía, coloca el brazo en la posición *home* (centrado) y
@@ -126,12 +128,36 @@ cd simulacion
 - [ ] **Swing-up:** probar primero con `U_MAX` reducido y alguien listo con el paro (`x`) o la fuente. Los parámetros
   `SW_*` salen de simulación y son sensibles.
 
-## TODO: interfaz web WiFi para ajustar ganancias
+## Interfaz web desde el celular
 
-**Pendiente, no implementado.** Idea para una fase posterior:
+El ESP32 crea su propia red WiFi (no hace falta router ni internet):
 
-- Servidor HTTP en una tarea aparte (por ejemplo `ESPAsyncWebServer`) en modo punto de acceso o conectado a la red.
-- Una página con sliders de Kp/Ki/Kd, selector PID/LQR, botones *Iniciar / Paro / Home* y una gráfica en vivo
-  (por ejemplo con plotly.js, igual que la interfaz de la simulación).
-- Debe escribir en `g_pid`, `g_usaLQR` y `g_comando` (en `main.cpp`), exactamente igual que hoy hace el comando Serial.
-- Cuidar que WiFi no afecte el lazo de 200 Hz: la tarea de control tiene prioridad alta y corre en el núcleo 1.
+1. En el celular, conéctate a la red **`Pendulo-ESP32`** (clave **`pendulo123`**; se cambian en `config.h`).
+2. Abre **http://192.168.4.1** en el navegador.
+
+La página muestra el modo, α, θ y u, una gráfica en vivo de los últimos 10 s, los botones
+**INICIAR / PARO / HOME**, el selector PID/LQR, los ajustes de Kp, Ki y Kd, y el botón de **auto-sintonía**.
+El servidor (`src/web.cpp`) corre en el núcleo 0; el lazo de control sigue en el núcleo 1 con prioridad alta.
+
+## Auto-sintonía del PID
+
+Con el péndulo **ya balanceando con PID**, el botón *Auto-sintonizar* (o el comando `a`) prueba subir y bajar
+Kp, Ki y Kd de a uno ("twiddle"). Cada prueba dura 2.5 s y se califica con J = promedio(α²) + 0.02·promedio(α̇²).
+Se queda con lo que reduce J y termina en 1–2 minutos (`src/autosintonia.cpp`).
+
+- Si en una prueba |α| pasa de 12°, se descarta y vuelven las mejores ganancias antes del corte de 20°.
+- Las ganancias nunca salen de 0.4×–2.5× las de partida.
+- Si el péndulo cae o pulsas PARO, se cancela y quedan las mejores encontradas.
+- Para conservarlas: **PARO** y luego **Guardar en el ESP32** (o `s` por Serial). Se cargan al encender;
+  `r` / *Valores de simulación* vuelve a las de `parametros_sim.h`.
+
+Probado en el PC con el modelo no lineal, ruido y cuantización del encoder:
+
+```bash
+g++ -O2 -std=c++17 -Iinclude pruebas/host_autosintonia.cpp src/controlador.cpp src/autosintonia.cpp -o autosint
+./autosint 0.6 1 0.6     # parte de Kp y Kd al 60 %: J baja de 8.6e-5 a 8.2e-7
+```
+
+**Centrado del brazo en modo PID:** el PID solo mira α, y en esa prueba el brazo derivaba hasta el límite de
+±180° en ~35 s. Por eso el modo PID suma `PID_KTH·θ + PID_KTHD·θ̇` (3 y 3, en `config.h`). La simulación de
+Python todavía no incluye este término.

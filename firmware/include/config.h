@@ -32,6 +32,18 @@ constexpr float F_PASOS_MAX = 9000.0f;        // tope de pasos/s (la ISR da como
 constexpr float N_EST = 60.0f;                // polo del filtro de α̇ (swing-up y LQR) [rad/s]
 constexpr float SW_TIMEOUT_S = 15.0f;         // si el swing-up no captura en este tiempo, se apaga
 
+// ---------------- Centrado del brazo en modo PID ----------------
+// El PID solo mira α, así que el brazo se va desplazando hasta chocar con el límite de ±180° (en la
+// prueba de pruebas/host_autosintonia.cpp, en unos 35 s). Se suma u += KTH·θ + KTHD·θ̇, con el mismo
+// signo que el LQR, para que vuelva despacio al centro. Con 8 y 8 ya se vuelve inestable.
+constexpr float PID_KTH = 3.0f;               // [1/s²]
+constexpr float PID_KTHD = 3.0f;              // [1/s]
+
+// ---------------- WiFi (interfaz web para el celular) ----------------
+// El ESP32 crea su propia red: conectarse a ella desde el celular y abrir http://192.168.4.1
+constexpr const char* WIFI_NOMBRE = "Pendulo-ESP32";
+constexpr const char* WIFI_CLAVE = "pendulo123";   // mínimo 8 caracteres
+
 // ---------------- Comunicación ----------------
 constexpr unsigned long SERIAL_BAUD = 921600;
 constexpr int TELEMETRIA_DIV = 4;             // 1 muestra de cada 4 del lazo de 200 Hz → 50 Hz
