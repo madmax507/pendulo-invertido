@@ -27,7 +27,7 @@ proyecto y anotarlas aquí.
 | 1 | Microcontrolador ESP32 (DevKit) | 1 | Usa el periférico PCNT para el encoder |
 | 2 | Motor paso a paso Nema 17 | 1 | Verificar corriente nominal de la bobina |
 | 3 | Driver A4988 | 1 | Microstepping 1/16 → 3200 pasos/vuelta |
-| 4 | Encoder incremental 1000 PPR (A/B) | 1 | 4000 cuentas/vuelta en cuadratura; ver nota de niveles lógicos |
+| 4 | Encoder incremental **C38S6G5-1000Z-G24N** (1000 PPR, A/B/Z, salida NPN colector abierto, 5–24 V) | 1 | 4000 cuentas/vuelta en cuadratura; necesita pull-ups a 3V3 (ver conexiones) |
 | 5 | Fuente 12 V / 2 A | 1 | Alimenta el motor (VMOT) |
 | 6 | Convertidor reductor (buck) 12 V → 5 V | 1 | Para alimentar el ESP32 y el encoder desde la misma fuente |
 | 7 | Capacitor electrolítico 100 µF (≥ 25 V) | 1 | Entre VMOT y GND del A4988, lo más cerca posible del driver |
@@ -50,18 +50,25 @@ proyecto y anotarlas aquí.
 | — | — | VMOT / GND | 12 V de la fuente + capacitor de 100 µF |
 | — | — | 1A, 1B, 2A, 2B | Bobinas del motor (verificar pares con multímetro) |
 
-### ESP32 ↔ encoder
+### ESP32 ↔ encoder (C38S6G5-1000Z-G24N)
 
-| Señal | Pin ESP32 |
-|---|---|
-| Fase A | GPIO 32 |
-| Fase B | GPIO 33 |
-| GND | GND |
-| Vcc encoder | Según el modelo (ver nota) |
+Salida **NPN de colector abierto**: el encoder solo conecta la señal a GND, nunca entrega voltaje. El nivel
+alto lo pone la resistencia de pull-up, así que con pull-ups a **3V3** las señales son seguras para el ESP32
+aunque el encoder se alimente a 5 V o 12 V.
 
-> ⚠️ **Niveles lógicos:** los pines del ESP32 toleran **3.3 V como máximo**. Muchos encoders de 1000 PPR se
-> alimentan a 5 V y sacan señales a 5 V (o de colector abierto). Hay que revisar la hoja de datos del modelo
-> comprado y, si hace falta, usar un convertidor de nivel o divisores resistivos / *pull-ups* a 3.3 V.
+| Cable (colores habituales; confirmar con la etiqueta) | Señal | Conexión |
+|---|---|---|
+| Rojo | Vcc (5–24 V) | 5 V (pin VIN/5V del DevKit o salida del buck) |
+| Negro | 0 V | GND del ESP32 |
+| Verde | Fase A | GPIO 32 + resistencia de 2.2 kΩ a 3V3 |
+| Blanco | Fase B | GPIO 33 + resistencia de 2.2 kΩ a 3V3 |
+| Amarillo | Fase Z (índice, 1 pulso/vuelta) | Sin usar (aislar la punta) |
+| Malla (sin forro) | Blindaje | GND |
+
+> ⚠️ **Nunca** poner los pull-ups a 5 V: los pines del ESP32 toleran 3.3 V como máximo. Los pull-ups internos
+> (~45 kΩ) son demasiado débiles para 1000 PPR con cable largo; usar los externos.
+>
+> Para probarlo solo, sin motor: `firmware/pruebas/prueba_encoder/prueba_encoder.ino` (IDE de Arduino, 115200 baudios).
 
 ### Ajuste de corriente del A4988
 
