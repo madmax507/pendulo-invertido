@@ -76,6 +76,8 @@ pio device monitor           # monitor serie a 921600 baudios
 | `kp <v>`, `ki <v>`, `kd <v>` | Ajustar las ganancias del PID en caliente (ej. `kp 250`) |
 | `a` / `b` | Iniciar / detener la auto-sintonía del PID (con el péndulo balanceando) |
 | `k` | Empujón de prueba (en balanceo) |
+| `t` | Prueba de motor: el brazo gira ~30° hacia +θ, se detiene y regresa |
+| `i` | Invertir el sentido del encoder (se guarda; repetir HOME) |
 | `r` / `p` / `l` | Control REF (por defecto) / PID / LQR |
 | `bias <v>` | Bias del modo REF |
 | `d` / `s` | Ganancias por defecto / guardarlas en la flash (con el motor parado) |

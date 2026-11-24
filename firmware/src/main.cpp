@@ -31,7 +31,7 @@ static_assert(sim::FS == 200.0f, "El periodo de la tarea (5 ms) está fijado par
 
 namespace {
 
-enum class Modo : uint8_t { ESPERA, SWINGUP, BALANCEO, FALLO };
+enum class Modo : uint8_t { ESPERA, SWINGUP, BALANCEO, FALLO, PRUEBA };
 enum class Falla : uint8_t { NINGUNA, CAIDA, LIMITE_BRAZO, SIN_CAPTURA };
 
 const char* nombreModo(Modo m) {
@@ -39,6 +39,7 @@ const char* nombreModo(Modo m) {
         case Modo::ESPERA: return "ESPERA";
         case Modo::SWINGUP: return "SWINGUP";
         case Modo::BALANCEO: return "BALANCEO";
+        case Modo::PRUEBA: return "PRUEBA";
         default: return "FALLO";
     }
 }
@@ -75,6 +76,8 @@ volatile uint32_t g_sobretiempos = 0;     // veces que el lazo tardó más que s
 ctrl::PID g_pid;                          // ganancias ajustables por Serial / web
 ctrl::PIDRef g_ref;                       // ídem para el modo REF (incluye bias)
 float g_intTheta = 0.0f;                  // ∫θ para el centrado del brazo en modo REF
+volatile bool g_invEnc = false;           // sentido del encoder invertido (se cambia desde la web, sin reprogramar)
+uint32_t g_tickPrueba = 0;                // inicio de la prueba de motor
 autosint::Sintonizador g_auto;            // auto-sintonía del PID (corre dentro del lazo de control)
 uint32_t g_empujon = 0;                   // ticks que faltan del empujón de prueba
 float g_empujonSigno = 1.0f;              // alterna el sentido en cada empujón
@@ -150,6 +153,15 @@ void atenderComando(char c, const ctrl::Estado& x) {
                 g_auto.iniciar(sim::TS, g[0], g[1], g[2]);
             }
             break;
+        case 't':                                     // prueba de motor: +30°, pausa, vuelve
+            if (quieto) {
+                g_v = 0.0f;
+                g_falla = Falla::NINGUNA;
+                g_tickPrueba = g_tick;
+                motor::habilitar(true);
+                g_modo = Modo::PRUEBA;
+            }
+            break;
         case 'k':                                     // empujón de prueba (respuesta comparable)
             if (modo == Modo::BALANCEO && !g_auto.activo() && g_empujon == 0) {
                 g_empujon = static_cast<uint32_t>(EMPUJON_T / sim::TS + 0.5f);
@@ -175,7 +187,7 @@ void pasoControl() {
     ++g_tick;
 
     // --- Medición y estimación ---
-    const float alfaTotal = PI_F + encoder::cuentas() * RAD_POR_CUENTA;
+    const float alfaTotal = PI_F + (g_invEnc ? -1.0f : 1.0f) * encoder::cuentas() * RAD_POR_CUENTA;
     const float derivada = (alfaTotal - g_alfaTotal) / sim::TS;
     g_alfaTotal = alfaTotal;
     const float beta = N_EST * sim::TS / (1.0f + N_EST * sim::TS);
@@ -190,7 +202,7 @@ void pasoControl() {
 
     // --- Seguridad (siempre antes de calcular el control) ---
     Modo modo = g_modo;
-    if (modo == Modo::SWINGUP || modo == Modo::BALANCEO) {
+    if (modo == Modo::SWINGUP || modo == Modo::BALANCEO || modo == Modo::PRUEBA) {
         if (fabsf(x.theta) > sim::THETA_LIMITE) {
             apagar(Modo::FALLO, Falla::LIMITE_BRAZO);
         } else if (modo == Modo::BALANCEO && fabsf(x.alfa) > sim::ALFA_SEGURIDAD) {
@@ -256,8 +268,19 @@ void pasoControl() {
         g_empujon = 0;
     }
 
+    if (modo == Modo::PRUEBA) {
+        // Prueba de motor: +1 rad/s durante 0.5 s (≈ +29°, sentido +θ), pausa, vuelve y se apaga
+        const float t = (g_tick - g_tickPrueba) * sim::TS;
+        const float vObj = (t < 0.5f) ? 1.0f : (t < 1.0f ? 0.0f : (t < 1.5f ? -1.0f : 0.0f));
+        u = (vObj - g_v) / sim::TS;
+        if (t > 2.2f) {
+            apagar(Modo::ESPERA, Falla::NINGUNA);
+            modo = g_modo;
+        }
+    }
+
     // --- Actuación: u (aceleración) se integra a velocidad y de ahí a frecuencia de pasos ---
-    if (modo == Modo::SWINGUP || modo == Modo::BALANCEO) {
+    if (modo == Modo::SWINGUP || modo == Modo::BALANCEO || modo == Modo::PRUEBA) {
         u = ctrl::limitarU(u, g_v);
         g_v += u * sim::TS;
         if (g_v > sim::W_MAX) g_v = sim::W_MAX;
@@ -268,7 +291,7 @@ void pasoControl() {
     }
 
     // --- Telemetría (decimada; en ESPERA solo 5 Hz para no saturar el puerto) ---
-    const bool enMarcha = (modo == Modo::SWINGUP || modo == Modo::BALANCEO);
+    const bool enMarcha = (modo == Modo::SWINGUP || modo == Modo::BALANCEO || modo == Modo::PRUEBA);
     if (g_tick % TELEMETRIA_DIV == 0) {
         const Muestra m{static_cast<uint32_t>(millis()), static_cast<uint8_t>(modo),
                         static_cast<uint8_t>(g_eventoPendiente ? 1 : 0), x.alfa, x.alfad, x.theta, x.thetad, u,
@@ -305,7 +328,7 @@ void imprimirAyuda() {
     Serial.println("#   kp <v> | ki <v> | kd <v> | bias <v> = ganancias del control activo (bias solo REF)");
     Serial.println("#   a = auto-sintonia del PID (con el pendulo balanceando)   b = detenerla");
     Serial.println("#   d = ganancias por defecto   s = guardar ganancias en la flash (motor parado)");
-    Serial.println("#   k = empujon de prueba (en balanceo)");
+    Serial.println("#   k = empujon de prueba (en balanceo)   t = prueba de motor   i = invertir sentido del encoder");
     Serial.printf("# Web: red WiFi \"%s\" (clave %s) -> %s\n", WIFI_NOMBRE, WIFI_CLAVE, web::direccion());
     Serial.println("# Telemetria CSV: t_ms,modo,alfa_deg,alfad_rad_s,theta_deg,thetad_rad_s,u_rad_s2,f_pasos_hz");
     Serial.println("# modo: 0=ESPERA 1=SWINGUP 2=BALANCEO 3=FALLO");
@@ -315,9 +338,9 @@ void imprimirEstado() {
     static const char* const NOMBRES[] = {"REF", "PID", "LQR"};
     float g[3];
     leerGanancias(g);
-    Serial.printf("# modo=%s falla=%s control=%s kp=%.4g ki=%.4g kd=%.4g bias=%.3g sobretiempos=%lu\n",
+    Serial.printf("# modo=%s falla=%s control=%s kp=%.4g ki=%.4g kd=%.4g bias=%.3g encoder=%s sobretiempos=%lu\n",
                   nombreModo(g_modo), nombreFalla(g_falla), NOMBRES[g_control], g[0], g[1], g[2], g_ref.bias,
-                  static_cast<unsigned long>(g_sobretiempos));
+                  g_invEnc ? "invertido" : "normal", static_cast<unsigned long>(g_sobretiempos));
 }
 
 void procesarLinea(char* linea) {
@@ -325,6 +348,11 @@ void procesarLinea(char* linea) {
     if (strcmp(linea, "g") == 0 || strcmp(linea, "x") == 0 || strcmp(linea, "h") == 0 ||
         strcmp(linea, "a") == 0 || strcmp(linea, "b") == 0 || strcmp(linea, "k") == 0) {
         app::comando(linea[0]);
+    } else if (strcmp(linea, "t") == 0) {
+        app::comando('t');
+    } else if (strcmp(linea, "i") == 0) {
+        Serial.println(app::invertirEncoder() ? "# sentido del encoder invertido (guardado)" : "# primero pulsa x (paro)");
+        imprimirEstado();
     } else if (strcmp(linea, "d") == 0) {
         app::gananciasPorDefecto();
         imprimirEstado();
@@ -412,6 +440,7 @@ void cargarGanancias() {
     g_ref.bias = prefs.getFloat("rb", g_ref.bias);
     const uint8_t c = prefs.getUChar("ctrl", CTRL_REF);
     g_control = (c <= CTRL_LQR) ? c : static_cast<uint8_t>(CTRL_REF);
+    g_invEnc = prefs.getBool("inv", false);
     prefs.end();
 }
 
@@ -432,6 +461,7 @@ Resumen resumen() {
     r.ki = g[1];
     r.kd = g[2];
     r.bias = g_ref.bias;
+    r.invEnc = g_invEnc;
     r.sobretiempos = g_sobretiempos;
     r.autoFase = static_cast<uint8_t>(g_auto.fase());
     r.autoRonda = g_auto.ronda();
@@ -443,6 +473,17 @@ Resumen resumen() {
 }
 
 void comando(char c) { g_comando = c; }      // lo atiende el lazo de control en su próximo tick
+
+bool invertirEncoder() {
+    if (!motorQuieto()) return false;
+    g_invEnc = !g_invEnc;
+    Preferences prefs;                         // se guarda al momento (motor parado)
+    if (prefs.begin("pendulo", false)) {
+        prefs.putBool("inv", g_invEnc);
+        prefs.end();
+    }
+    return true;
+}
 
 void usarControl(uint8_t c) {
     if (c > CTRL_LQR) return;

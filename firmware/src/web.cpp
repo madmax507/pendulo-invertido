@@ -63,6 +63,17 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .modo.m2{background:var(--txt);color:#000;border-color:var(--txt)}
 .modo.m3{border-color:var(--rojo);color:var(--rojo)}
 .modo.m1{border-color:var(--txt)}
+.modo.m4{border-color:var(--rojo)}
+details.card summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:'+';font:16px var(--mono);color:var(--sub)}
+details[open].card summary::after{content:'−'}
+.chk{margin:12px 0 0;padding:0;list-style:none;counter-reset:c}
+.chk li{counter-increment:c;display:grid;grid-template-columns:26px 1fr;gap:8px;padding:10px 0;border-top:1px dashed var(--line)}
+.chk li::before{content:counter(c,decimal-leading-zero);font:12px var(--mono);color:var(--rojo);padding-top:2px}
+.chk button{padding:8px 14px;font-size:12px;margin-top:8px;margin-right:6px}
+.ver{font:600 15px var(--mono);margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+.ver.ok{border-color:var(--txt)} .ver.mal{border-color:var(--rojo);color:var(--rojo)}
 .seg{display:inline-flex;border:1px solid var(--line2);border-radius:99px;padding:3px;gap:2px}
 .seg button{border:0;background:transparent;color:var(--sub);padding:6px 12px;border-radius:99px;font:12px var(--mono);letter-spacing:.1em}
 .seg button.on{background:var(--txt);color:#000}
@@ -116,7 +127,7 @@ td button{padding:3px 9px;font:11px var(--mono)}
 kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--sub);font:inherit}
 @media(hover:none){.atajos{display:none}}
 .gr{text-transform:none}
-@media(max-width:980px){.col{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}}
+@media(max-width:980px){.col{display:contents}.o0{order:0}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}}
 </style></head><body><div class="wrap">
 
 <header>
@@ -126,6 +137,22 @@ kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padd
 
 <div class="grid">
 <div class="col">
+
+ <details class="card o0" id="pm" open>
+  <summary><span class="et">Puesta en marcha · revisa esto primero</span></summary>
+  <ol class="chk">
+   <li><div><b>Cero.</b> Deja el péndulo colgando quieto y pulsa HOME. α debe marcar ±180°.
+    <div><button onclick="cmd('h')">Home</button></div><div class="ver" id="v1">α = —</div></div></li>
+   <li><div><b>Encoder.</b> Da una vuelta completa al péndulo con la mano: α debe recorrer los 360° y volver al mismo valor.</div></li>
+   <li><div><b>Motor.</b> Pulsa “Probar motor”: el brazo gira unos 30°, se detiene y regresa. <b>Fíjate hacia qué lado gira primero</b>.
+    Si no se mueve: revisa los 12 V, el puente RESET–SLEEP, ENABLE (GPIO 27) y el Vref del A4988.
+    <div><button onclick="cmd('t')">Probar motor</button></div></div></li>
+   <li><div><b>Signo (lo más importante).</b> Sostén el péndulo vertical (α cerca de 0) e inclínalo un poco <b>hacia el lado al que giró primero el brazo</b>. α debe volverse <b>positivo</b>.
+    <div class="ver" id="v4">Sostén el péndulo vertical…</div>
+    <div><button id="bInv" onclick="invertir()">Invertir sentido del encoder</button></div></div></li>
+   <li><div><b>Listo.</b> Con todo ✓, sostenlo vertical y pulsa INICIAR. Si el brazo empuja <i>en contra</i> y lo tira más rápido, el signo está mal: vuelve al paso 4.</div></li>
+  </ol>
+ </details>
 
  <div class="card o1">
   <div class="fila-sup">
@@ -215,7 +242,7 @@ kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padd
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const MODOS=['ESPERA','SWING-UP','BALANCEO','FALLO'], FS=50, MAXB=FS*30, UMAX=120;
+const MODOS=['ESPERA','SWING-UP','BALANCEO','FALLO','PRUEBA MOTOR'], FS=50, MAXB=FS*30, UMAX=120;
 let desde=0, buf=[], st={}, ventana=10, pausado=false, fallos=0, editando={}, sug=null, emp=null, tBal=0;
 
 /* ---------- números en matriz de puntos ---------- */
@@ -288,6 +315,19 @@ async function cmd(c){
   const dest={a:'msgAuto',b:'msgAuto',k:'eMsg'}[c]||'msgPid';$(dest).textContent=j.msg}catch(e){}
 }
 function autoBtn(){cmd(st.af==1?'b':'a')}
+async function invertir(){
+ if(!(st.modo==0||st.modo==3)){$('v4').textContent='Primero pulsa PARO.';return}
+ try{const j=await (await fetch('/cmd?c=i')).json();$('v4').textContent=j.msg}catch(e){}
+}
+function verificar(u){
+ if(!u)return;const a=u[1];
+ const v1=$('v1');v1.textContent=`α = ${fmt(a,1)}°`+(Math.abs(a)>170?'  ✓ colgando':'  (debe ser ±180° colgando)');v1.className='ver'+(Math.abs(a)>170?' ok':'');
+ const v4=$('v4');
+ if(Math.abs(a)>30){v4.className='ver';v4.textContent=`α = ${fmt(a,1)}° · sostenlo más vertical (cerca de 0°)`}
+ else if(Math.abs(a)<1.5){v4.className='ver';v4.textContent=`α = ${fmt(a,1)}° · ahora inclínalo hacia el lado al que giró primero el brazo`}
+ else if(a>0){v4.className='ver ok';v4.textContent=`α = ${fmt(a,1)}° · ✓ positivo: si lo inclinaste hacia donde giró el brazo, el signo es correcto`}
+ else{v4.className='ver mal';v4.textContent=`α = ${fmt(a,1)}° · ✗ negativo: si lo inclinaste hacia donde giró el brazo, pulsa “Invertir sentido del encoder” y repite HOME`}
+}
 
 /* ---------- gráfica ---------- */
 document.querySelectorAll('#segV button').forEach(b=>b.onclick=()=>{ventana=+b.dataset.v;
@@ -413,7 +453,8 @@ function actualizar(j){
  }
  if(buf.length>MAXB)buf.splice(0,buf.length-MAXB);
  const u=j.m.length?j.m[j.m.length-1]:null;
- if(u){dm('dAlfa',fmt(u[1],1));dm('dTheta',fmt(u[2],0))}
+ if(u){dm('dAlfa',fmt(u[1],1));dm('dTheta',fmt(u[2],0));verificar(u)}
+ $('bInv').textContent='Invertir sentido del encoder (ahora: '+(j.inv?'invertido':'normal')+')';
  const M=metricas();
  dm('dRms',M?M.rms.toFixed(2):'-.--');dm('dCal',M?String(M.cal):'--',M&&M.cal<50?'#ff3b30':null);
  $('mPico').textContent=M?M.pk.toFixed(2)+'°':'—';$('mMed').textContent=M?fmt(M.med,2)+'°':'—';
@@ -460,9 +501,9 @@ void manejarDatos() {
     const app::Resumen r = app::resumen();
 
     int k = snprintf(g_json, sizeof(g_json),
-                     "{\"i\":%lu,\"modo\":%u,\"falla\":\"%s\",\"ctrl\":%u,\"kp\":%.5g,\"ki\":%.5g,\"kd\":%.5g,\"bias\":%.4g,"
+                     "{\"i\":%lu,\"modo\":%u,\"falla\":\"%s\",\"inv\":%s,\"ctrl\":%u,\"kp\":%.5g,\"ki\":%.5g,\"kd\":%.5g,\"bias\":%.4g,"
                      "\"so\":%lu,\"af\":%u,\"ar\":%d,\"ap\":%d,\"j0\":%.4g,\"j\":%.4g,\"am\":\"%s\",\"m\":[",
-                     static_cast<unsigned long>(siguiente), r.modo, r.falla, r.control, r.kp, r.ki,
+                     static_cast<unsigned long>(siguiente), r.modo, r.falla, r.invEnc ? "true" : "false", r.control, r.kp, r.ki,
                      r.kd, r.bias, static_cast<unsigned long>(r.sobretiempos), r.autoFase, r.autoRonda, r.autoPruebas,
                      r.autoJ0, r.autoJ, r.autoMensaje);
     constexpr float GRADOS = 180.0f / PI_F;
@@ -483,6 +524,18 @@ void manejarComando() {
     if (c == "g" || c == "x" || c == "h") {
         app::comando(c[0]);
         responderJson(true, "");
+    } else if (c == "t") {
+        if (r.modo != 0 && r.modo != 3) {
+            responderJson(false, "Primero pulsa PARO.");
+        } else {
+            app::comando('t');
+            responderJson(true, "Probando motor: mira hacia dónde gira primero el brazo.");
+        }
+    } else if (c == "i") {
+        const bool ok = app::invertirEncoder();
+        if (ok) app::comando('h');                 // el cero cambia de sentido: repetir HOME
+        responderJson(ok, ok ? "Invertido y guardado. Deja el péndulo colgando quieto y pulsa HOME otra vez."
+                             : "Primero pulsa PARO.");
     } else if (c == "k") {
         if (r.modo != 2 || r.autoFase == 1) {
             responderJson(false, "El empujón solo funciona balanceando y sin auto-sintonía.");
