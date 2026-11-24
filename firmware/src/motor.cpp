@@ -1,6 +1,7 @@
 #include "motor.h"
 
 #include <Arduino.h>
+#include "esp_arduino_version.h"
 #include "soc/gpio_reg.h"
 
 #include "config.h"
@@ -75,10 +76,18 @@ void iniciar() {
     pinMode(PIN_DIR, OUTPUT);
     g_dirAplicada = true;
 
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    // Arduino-ESP32 3.x: se pide la frecuencia del contador directamente
+    g_temporizador = timerBegin(1000000);                // 1 MHz (1 tick = 1 µs)
+    timerAttachInterrupt(g_temporizador, &isrPasos);
+    timerAlarm(g_temporizador, 1000000 / ISR_HZ, true, 0);
+#else
+    // Arduino-ESP32 2.x
     g_temporizador = timerBegin(0, 80, true);            // 80 MHz / 80 = 1 MHz (1 tick = 1 µs)
     timerAttachInterrupt(g_temporizador, &isrPasos, true);
     timerAlarmWrite(g_temporizador, 1000000 / ISR_HZ, true);
     timerAlarmEnable(g_temporizador);
+#endif
 }
 
 void habilitar(bool activo) {
