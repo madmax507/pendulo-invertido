@@ -17,8 +17,9 @@ struct Resumen {
     uint8_t modo;
     const char* nombreModo;
     const char* falla;
-    bool lqr;
-    float kp, ki, kd;
+    uint8_t control;            // 0 = REF, 1 = PID, 2 = LQR
+    float kp, ki, kd;           // del controlador activo (REF o PID)
+    float bias;                 // solo REF
     uint32_t sobretiempos;
     // Auto-sintonía
     uint8_t autoFase;           // 0 = inactivo, 1 = probando, 2 = terminado, 3 = abortado
@@ -33,9 +34,10 @@ Resumen resumen();
 // 'k' empujón de prueba (solo en balanceo)
 void comando(char c);
 
-void usarLQR(bool lqr);
-bool ganancias(float kp, float ki, float kd);   // false si la auto-sintonía está corriendo
-void gananciasSimulacion();                     // vuelve a las ganancias de parametros_sim.h
+void usarControl(uint8_t control);              // 0 = REF, 1 = PID, 2 = LQR
+// Ganancias del controlador activo; false si la auto-sintonía está corriendo o hay negativos
+bool ganancias(float kp, float ki, float kd, float bias);
+void gananciasPorDefecto();                     // REF: las del proyecto de referencia; PID: las de la simulación
 bool guardarGanancias();                        // en la flash; false si el motor está en marcha
 
 // Copia en `out` las muestras de telemetría (50 Hz) con índice >= desde (como máximo `max`, las

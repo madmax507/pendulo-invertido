@@ -11,9 +11,9 @@
 // Rutas:
 //   GET /                           página
 //   GET /datos?desde=N              JSON con el estado y las muestras nuevas desde el índice N
-//   GET /cmd?c=g|x|h|k|a|b|p|l|r|s  iniciar, paro, home, empujón, auto-sintonía on/off, PID, LQR,
-//                                   ganancias de la simulación, guardar en la flash
-//   GET /pid?kp=..&ki=..&kd=..      cambiar las ganancias del PID
+//   GET /cmd?c=g|x|h|k|a|b|r|p|l|d|s  iniciar, paro, home, empujón, auto-sintonía on/off, control
+//                                     REF/PID/LQR, ganancias por defecto, guardar en la flash
+//   GET /pid?kp=..&ki=..&kd=..&bias=..  ganancias del control activo (bias solo en REF)
 //
 // El servidor corre en su propia tarea en el núcleo 0 (junto al WiFi); el lazo de control está en
 // el núcleo 1 con prioridad más alta, así que la web no le quita tiempo.
@@ -116,6 +116,7 @@ td button{padding:3px 9px;font:11px var(--mono)}
 kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--sub);font:inherit}
 @media(hover:none){.atajos{display:none}}
 .gr{text-transform:none}
+@media(max-width:980px){.col{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}}
 </style></head><body><div class="wrap">
 
 <header>
@@ -126,10 +127,10 @@ kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padd
 <div class="grid">
 <div class="col">
 
- <div class="card">
+ <div class="card o1">
   <div class="fila-sup">
    <span class="modo" id="modo">—</span>
-   <div class="seg"><button id="bPID" onclick="cmd('p')">PID</button><button id="bLQR" onclick="cmd('l')">LQR</button></div>
+   <div class="seg"><button id="bC0" onclick="cmd('r')">REF</button><button id="bC1" onclick="cmd('p')">PID</button><button id="bC2" onclick="cmd('l')">LQR</button></div>
   </div>
   <div class="lect">
    <div class="lec"><div class="et"><span class="gr">α</span> péndulo °</div><canvas id="dAlfa"></canvas></div>
@@ -139,14 +140,14 @@ kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padd
   </div>
  </div>
 
- <div class="card acc">
+ <div class="card o2 acc">
   <button class="bp" onclick="cmd('g')">Iniciar</button>
   <button class="br" onclick="cmd('x')">Paro</button>
   <button onclick="cmd('h')">Home</button>
   <button id="bEmp" onclick="cmd('k')">Empujón</button>
  </div>
 
- <div class="card">
+ <div class="card o3">
   <div class="fila-sup">
    <span class="et">Respuesta en vivo</span>
    <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -170,47 +171,43 @@ kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padd
   </div>
  </div>
 
- <div class="card">
+ <div class="card o7">
   <div class="fila-sup"><span class="et">Pruebas guardadas</span>
    <div style="display:flex;gap:8px"><button onclick="marcar()" style="padding:7px 12px;font-size:12px">+ Marcar actual</button><button onclick="borrar()" style="padding:7px 12px;font-size:12px">Borrar</button></div></div>
-  <table><thead><tr><th>#</th><th>Kp</th><th>Ki</th><th>Kd</th><th>RMS°</th><th>Pico emp.°</th><th>Asent. s</th><th></th></tr></thead><tbody id="tabla"></tbody></table>
+  <table><thead><tr><th>#</th><th>Ctrl</th><th>Kp</th><th>Ki</th><th>Kd</th><th>RMS°</th><th>Pico emp.°</th><th>Asent. s</th><th></th></tr></thead><tbody id="tabla"></tbody></table>
   <div class="msg" id="msgTabla">Cada empujón se guarda solo. En rojo: la mejor (menor asentamiento).</div>
  </div>
 
 </div>
 <div class="col">
 
- <div class="card">
-  <div class="fila-sup"><span class="et">Ganancias PID</span><span class="et" id="estGan"></span></div>
+ <div class="card o4">
+  <div class="fila-sup"><span class="et" id="titGan">Ganancias</span><span class="et" id="estGan"></span></div>
+  <div class="msg" id="uniGan" style="margin-top:4px"></div>
   <div class="gan" id="gan"></div>
-  <div class="dos"><button onclick="cmd('r')">Valores de simulación</button><button onclick="cmd('s')">Guardar en ESP32</button></div>
+  <div class="dos"><button onclick="cmd('d')">Valores por defecto</button><button onclick="cmd('s')">Guardar en ESP32</button></div>
   <div class="msg" id="msgPid"></div>
   <div class="atajos"><kbd>Espacio</kbd> paro · <kbd>G</kbd> iniciar · <kbd>K</kbd> empujón · <kbd>H</kbd> home<br>
    <kbd>Q</kbd>/<kbd>A</kbd> Kp ±5% · <kbd>W</kbd>/<kbd>S</kbd> Ki ±5% · <kbd>E</kbd>/<kbd>D</kbd> Kd ±5%</div>
  </div>
 
- <div class="card">
+ <div class="card o5">
   <span class="et">Asistente</span>
   <div class="sug" id="sug"><span class="et" id="sugT">Diagnóstico</span><p id="sugP">Esperando datos…</p><button class="bp" id="sugB" style="display:none" onclick="aplicarSug()">Aplicar</button></div>
-  <ol class="pasos" id="pasos">
-   <li><span><b>Kp:</b> pon Ki = 0 y Kd bajo. Sube Kp hasta que el péndulo se sostenga, aunque oscile.</span></li>
-   <li><span><b>Kd:</b> sube Kd hasta que la oscilación se calme. Si vibra rápido o zumba, bájalo.</span></li>
-   <li><span><b>Ki:</b> sube Ki poco a poco hasta que la media de <span class="gr">α</span> quede en 0.</span></li>
-   <li><span><b>Empujón:</b> pulsa EMPUJÓN tras cada cambio y quédate con la fila roja.</span></li>
-  </ol>
+  <ol class="pasos" id="pasos"></ol>
  </div>
 
- <div class="card">
+ <div class="card o6">
   <span class="et">Último empujón</span>
   <div class="res"><div><span class="et">Pico</span><b id="eP">—</b></div><div><span class="et">Asienta en</span><b id="eA">—</b></div><div><span class="et">Rebotes</span><b id="eR">—</b></div></div>
   <div class="msg" id="eMsg">Con el péndulo balanceando, pulsa EMPUJÓN (o K).</div>
  </div>
 
- <div class="card">
+ <div class="card o8">
   <span class="et">Auto-sintonía</span>
   <button class="bp" id="bAuto" style="width:100%;margin-top:10px" onclick="autoBtn()">Auto-sintonizar PID</button>
   <div class="prog"><div id="prog"></div></div>
-  <div class="msg" id="msgAuto">Con el péndulo balanceando con PID. Tarda 1–2 min; ten a mano PARO.</div>
+  <div class="msg" id="msgAuto">Con el péndulo balanceando en REF o PID. Tarda 1–2 min; ten a mano PARO.</div>
  </div>
 
 </div>
@@ -238,11 +235,35 @@ function dm(id,txt,col){const c=$(id),d=devicePixelRatio||1,W=c.clientWidth,H=c.
 const fmt=(v,n=1)=>(v>=0?'+':'')+v.toFixed(n);
 
 /* ---------- ganancias ---------- */
-const GAN=[['kp','Kp',1000,1],['ki','Ki',400,1],['kd','Kd',100,.5]];
-$('gan').innerHTML=GAN.map(([k,L,mx,s])=>`<div class="g"><div class="top"><span class="et">${L}</span>
- <input type="number" id="n${k}" step="any" min="0"></div>
- <div class="nud">${[-10,-2,2,10].map(p=>`<button onclick="nudge('${k}',${p})">${p>0?'+':''}${p}%</button>`).join('')}</div>
- <input type="range" id="r${k}" min="0" max="${mx}" step="${s}"></div>`).join('');
+/* Cada controlador usa otras unidades. REF = algoritmo del proyecto de referencia (salida = grados
+   que se mueve el brazo por ciclo): su Ki da la FUERZA y su Kp la AMORTIGUACIÓN. PID = aceleración. */
+const CTRL={
+ 0:{n:'REF',t:'Ganancias REF',u:'Unidades del proyecto de referencia: error en grados, salida = grados que avanza el brazo por ciclo.',
+    r:{kp:[0,1,.005],ki:[0,10,.05],kd:[0,.2,.001],bias:[-2,2,.01]},fuerza:'ki',amort:'kp',cero:{kp:.05,ki:1,kd:.005},
+    pasos:['<b>Ki (fuerza):</b> con Kp bajo y Kd = 0, sube Ki hasta que el péndulo se sostenga, aunque se meza.',
+     '<b>Kp (amortiguación):</b> súbelo hasta que deje de mecerse. Si vibra rápido o zumba, bájalo.',
+     '<b>Kd:</b> déjalo en 0; en este algoritmo amplifica mucho el ruido.',
+     '<b>Empujón:</b> pulsa EMPUJÓN tras cada cambio y quédate con la fila roja.']},
+ 1:{n:'PID',t:'Ganancias PID',u:'Unidades de la simulación: error en radianes, salida = aceleración del brazo (rad/s²).',
+    r:{kp:[0,1000,1],ki:[0,400,1],kd:[0,100,.5]},fuerza:'kp',amort:'kd',cero:{kp:150,ki:10,kd:2},
+    pasos:['<b>Kp (fuerza):</b> pon Ki = 0 y Kd bajo. Sube Kp hasta que se sostenga, aunque oscile.',
+     '<b>Kd (amortiguación):</b> súbelo hasta que la oscilación se calme. Si vibra rápido, bájalo.',
+     '<b>Ki:</b> súbelo poco a poco hasta que la media de α quede en 0.',
+     '<b>Empujón:</b> pulsa EMPUJÓN tras cada cambio y quédate con la fila roja.']},
+ 2:{n:'LQR',t:'LQR',u:'El LQR usa las ganancias calculadas en la simulación; no se ajusta aquí.',r:{},pasos:['El LQR no tiene ganancias que ajustar. Cambia a REF o PID para sintonizar.']}};
+let ctrlActual=-1;
+const GAN=[['kp','Kp'],['ki','Ki'],['kd','Kd'],['bias','Bias']];
+$('gan').innerHTML=GAN.map(([k,L])=>`<div class="g" id="g${k}"><div class="top"><span class="et">${L}</span>
+ <input type="number" id="n${k}" step="any"></div>
+ <div class="nud">${(k=='bias'?[-.1,-.02,.02,.1]:[-10,-2,2,10]).map(p=>`<button onclick="nudge('${k}',${p})">${p>0?'+':''}${p}${k=='bias'?'':'%'}</button>`).join('')}</div>
+ <input type="range" id="r${k}"></div>`).join('');
+function cambiarControl(c){
+ if(c==ctrlActual)return;ctrlActual=c;const C=CTRL[c];
+ $('titGan').textContent=C.t;$('uniGan').textContent=C.u;
+ for(const [k] of GAN){const R=C.r[k];$('g'+k).style.display=R?'':'none';
+  if(R){const r=$('r'+k);r.min=R[0];r.max=R[1];r.step=R[2]}}
+ $('pasos').innerHTML=C.pasos.map(t=>`<li><span>${t}</span></li>`).join('');
+}
 for(const [k] of GAN){
  const n=$('n'+k),r=$('r'+k);
  n.onfocus=()=>editando[k]=1; n.onblur=()=>{editando[k]=0};
@@ -252,12 +273,15 @@ for(const [k] of GAN){
  r.onchange=()=>{editando[k]=0;enviar()};
 }
 function val(k){return parseFloat($('n'+k).value)||0}
-function poner(k,v){v=Math.max(0,+v.toFixed(2));$('n'+k).value=v;$('r'+k).value=v}
+function redondear(v){const a=Math.abs(v);return +v.toFixed(a>=100?1:a>=10?2:a>=1?3:4)}
+function poner(k,v){if(k!='bias')v=Math.max(0,v);v=redondear(v);$('n'+k).value=v;$('r'+k).value=v}
 async function enviar(){
- try{const j=await (await fetch(`/pid?kp=${val('kp')}&ki=${val('ki')}&kd=${val('kd')}`)).json();
-  $('msgPid').textContent=j.ok?`Aplicado: Kp ${val('kp')} · Ki ${val('ki')} · Kd ${val('kd')}`:j.msg}catch(e){}
+ try{const j=await (await fetch(`/pid?kp=${val('kp')}&ki=${val('ki')}&kd=${val('kd')}&bias=${val('bias')}`)).json();
+  $('msgPid').textContent=j.ok?`Aplicado: Kp ${val('kp')} · Ki ${val('ki')} · Kd ${val('kd')}`+(ctrlActual==0?` · Bias ${val('bias')}`:''):j.msg}catch(e){}
 }
-function nudge(k,p){let v=val(k);if(v==0&&p>0)v=k=='kd'?2:10;else v*=1+p/100;poner(k,v);enviar()}
+function nudge(k,p){let v=val(k);
+ if(k=='bias')v+=p;else if(v==0&&p>0)v=(CTRL[ctrlActual].cero||{})[k]||1;else v*=1+p/100;
+ poner(k,v);enviar()}
 
 async function cmd(c){
  try{const j=await (await fetch('/cmd?c='+c)).json();if(!j.msg)return;
@@ -308,22 +332,24 @@ function metricas(){
   cal:Math.round(100*Math.exp(-rms/0.6)*(1-Math.min(.5,sat/D.length)))};
 }
 function diagnostico(M){
- const kp=st.kp,ki=st.ki,kd=st.kd;
- if(st.lqr)return{t:'Modo LQR',p:'El asistente es para el PID. Cambia a PID arriba.'};
+ const C=CTRL[st.ctrl],F=C.fuerza,A=C.amort,nom=k=>({kp:'Kp',ki:'Ki',kd:'Kd'})[k];
+ if(st.ctrl==2)return{t:'Modo LQR',p:'El asistente es para REF y PID. Cambia de controlador arriba.'};
  if(st.af==1)return{t:'Auto-sintonía en curso',p:'No toques el péndulo. Las ganancias cambian solas.'};
- if(st.modo==3)return{t:'Se cayó',a:1,p:(tBal>0&&tBal<1.5)?'Cayó casi de inmediato: el brazo reacciona tarde. Sube Kp un 20 %.':
-   'Pulsa HOME con el péndulo colgando quieto y luego INICIAR.',c:(tBal>0&&tBal<1.5)?{kp:1.2}:null};
- if(st.modo!=2||!M)return{t:'Esperando balanceo',p:'Pulsa INICIAR. Cuando diga BALANCEO aparecerá el diagnóstico.'};
- if(M.sat>15)return{t:'Motor al tope',a:1,p:`El motor pasa ${M.sat.toFixed(0)} % del tiempo en su aceleración máxima: las ganancias piden más de lo que puede dar. Baja Kp y Kd un 15 %.`,c:{kp:.85,kd:.85}};
- if(M.frec>4&&M.rms>.15)return{t:'Vibración rápida',a:1,p:`Oscila a ${M.frec.toFixed(1)} Hz: Kd demasiado alto amplifica el ruido del encoder. Baja Kd un 20 %.`,c:{kd:.8}};
- if(M.rms>.6&&M.frec<=4)return{t:'Oscilación amplia y lenta',a:1,p:`Se mece ±${M.pk.toFixed(1)}° a ${M.frec.toFixed(1)} Hz: falta amortiguación. Sube Kd un 20 %.`,c:{kd:1.2}};
- if(Math.abs(M.med)>.3)return{t:'α no se centra',p:`La media de α es ${fmt(M.med,2)}°. Sube Ki un 20 % (o revisa que HOME se hizo con el péndulo quieto).`,c:{ki:ki>0?1.2:0,kiAbs:ki>0?0:20}};
- if(M.rms>.25)return{t:'Casi',p:'Balancea pero con algo de movimiento. Prueba subir Kp un 10 % y compara con EMPUJÓN.',c:{kp:1.1}};
- return{t:'Bien sintonizado',p:`RMS ${M.rms.toFixed(2)}°. Pulsa EMPUJÓN para medirlo y prueba ±10 % en Kd para ver si mejora el asentamiento.`};
+ if(st.modo==3){const rap=tBal>0&&tBal<1.5;return{t:'Se cayó',a:1,p:rap?`Cayó casi de inmediato: le falta fuerza. Sube ${nom(F)} un 20 %.`:
+   'Pulsa HOME con el péndulo colgando quieto, sostenlo vertical y pulsa INICIAR.',c:rap?{[F]:1.2}:null}}
+ if(st.modo!=2||!M)return{t:'Esperando balanceo',p:'Sostén el péndulo vertical y pulsa INICIAR. Cuando diga BALANCEO aparecerá el diagnóstico.'};
+ if(M.sat>15)return{t:'Motor al tope',a:1,p:`El motor pasa ${M.sat.toFixed(0)} % del tiempo en su aceleración máxima. Baja ${nom(F)} y ${nom(A)} un 15 %.`,c:{[F]:.85,[A]:.85}};
+ if(M.frec>4&&M.rms>.15){const c={[A]:.8};if(st.kd>0)c.kd=.5;return{t:'Vibración rápida',a:1,p:`Oscila a ${M.frec.toFixed(1)} Hz: demasiada amortiguación amplifica el ruido del encoder. Baja ${nom(A)} un 20 %`+(st.kd>0?' y Kd a la mitad.':'.'),c}}
+ if(M.rms>.6&&M.frec<=4)return{t:'Oscilación amplia y lenta',a:1,p:`Se mece ±${M.pk.toFixed(1)}° a ${M.frec.toFixed(1)} Hz: falta amortiguación. Sube ${nom(A)} un 20 %.`,c:{[A]:1.2}};
+ if(Math.abs(M.med)>.3){
+  if(st.ctrl==0)return{t:'α no se centra',p:`La media de α es ${fmt(M.med,2)}°. Revisa HOME (cero con el péndulo colgando quieto). Si sigue, corrige con Bias: prueba ${fmt(-M.med*0.05,2)}.`,c:{biasAdd:-M.med*0.05}};
+  return{t:'α no se centra',p:`La media de α es ${fmt(M.med,2)}°. Sube Ki un 20 % (o revisa que HOME se hizo con el péndulo quieto).`,c:{ki:st.ki>0?1.2:0,kiAbs:st.ki>0?0:20}}}
+ if(M.rms>.25)return{t:'Casi',p:`Balancea pero con algo de movimiento. Prueba subir ${nom(F)} un 10 % y compara con EMPUJÓN.`,c:{[F]:1.1}};
+ return{t:'Bien sintonizado',p:`RMS ${M.rms.toFixed(2)}°. Pulsa EMPUJÓN para medirlo y prueba ±10 % en ${nom(A)} para ver si se asienta más rápido.`};
 }
 function aplicarSug(){if(!sug||!sug.c)return;
  for(const k of ['kp','ki','kd']){if(sug.c[k])poner(k,val(k)*sug.c[k])}
- if(sug.c.kiAbs)poner('ki',sug.c.kiAbs);enviar()}
+ if(sug.c.kiAbs)poner('ki',sug.c.kiAbs);if(sug.c.biasAdd)poner('bias',val('bias')+sug.c.biasAdd);enviar()}
 
 /* ---------- empujón: análisis de la respuesta ---------- */
 function analizarEmpujon(m){
@@ -343,15 +369,17 @@ function analizarEmpujon(m){
 
 /* ---------- tabla de pruebas ---------- */
 let pruebas=[];try{pruebas=JSON.parse(localStorage.getItem('pruebasPID')||'[]')}catch(e){}
-function guardar(p){pruebas.push(p);if(pruebas.length>30)pruebas.shift();try{localStorage.setItem('pruebasPID',JSON.stringify(pruebas))}catch(e){}tabla()}
+function guardar(p){p.c=CTRL[st.ctrl].n;p.bias=st.bias;pruebas.push(p);if(pruebas.length>30)pruebas.shift();try{localStorage.setItem('pruebasPID',JSON.stringify(pruebas))}catch(e){}tabla()}
 function marcar(){const M=metricas();if(!M){$('msgTabla').textContent='Primero tiene que estar balanceando.';return}
  guardar({kp:st.kp,ki:st.ki,kd:st.kd,rms:M.rms,pico:null,asent:null})}
 function borrar(){pruebas=[];try{localStorage.removeItem('pruebasPID')}catch(e){}tabla()}
-function usar(i){const p=pruebas[i];poner('kp',p.kp);poner('ki',p.ki);poner('kd',p.kd);enviar()}
+function usar(i){const p=pruebas[i];const c={REF:'r',PID:'p'}[p.c];
+ if(p.c&&p.c!=CTRL[st.ctrl].n){if(c)cmd(c);$('msgTabla').textContent=`Cambiando a ${p.c}; pulsa Usar otra vez.`;return}
+ poner('kp',p.kp);poner('ki',p.ki);poner('kd',p.kd);if(p.bias!=null)poner('bias',p.bias);enviar()}
 function tabla(){
  let mejor=-1,mv=1e9;pruebas.forEach((p,i)=>{const v=p.asent!=null?p.asent:(p.rms!=null?100+p.rms:1e9);if(v<mv){mv=v;mejor=i}});
- const f=(v,n)=>v==null?'—':v.toFixed(n);
- $('tabla').innerHTML=pruebas.map((p,i)=>`<tr class="${i==mejor?'mejor':''}"><td>${i+1}</td><td>${f(p.kp,1)}</td><td>${f(p.ki,1)}</td><td>${f(p.kd,1)}</td>
+ const f=(v,n)=>v==null?'—':v.toFixed(n),g=v=>v==null?'—':String(redondear(v));
+ $('tabla').innerHTML=pruebas.map((p,i)=>`<tr class="${i==mejor?'mejor':''}"><td>${i+1}</td><td>${p.c||'PID'}</td><td>${g(p.kp)}</td><td>${g(p.ki)}</td><td>${g(p.kd)}</td>
   <td>${f(p.rms,2)}</td><td>${f(p.pico,1)}</td><td>${f(p.asent,2)}</td><td><button onclick="usar(${i})">Usar</button></td></tr>`).reverse().join('');
 }
 tabla();
@@ -371,7 +399,8 @@ let previoModo=0,tIni=0;
 function actualizar(j){
  st=j;
  const mo=$('modo');mo.textContent=MODOS[j.modo]+(j.modo==3?' · '+j.falla:'');mo.className='modo m'+j.modo;
- $('bPID').className=j.lqr?'':'on';$('bLQR').className=j.lqr?'on':'';
+ for(let i=0;i<3;i++)$('bC'+i).className=j.ctrl==i?'on':'';
+ cambiarControl(j.ctrl);
  for(const [k] of GAN)if(!editando[k]&&document.activeElement!=$('n'+k))poner(k,j[k]);
  $('estGan').textContent=j.af==1?'auto-sintonía':'';
  $('bEmp').disabled=!(j.modo==2&&j.af!=1);
@@ -392,7 +421,8 @@ function actualizar(j){
  $('mT').textContent=j.modo==2?tBal.toFixed(0)+' s':'—';
  sug=diagnostico(M);$('sugT').textContent=sug.t;$('sugP').textContent=sug.p;
  $('sug').className='sug'+(sug.a?' alerta':'');$('sugB').style.display=sug.c?'':'none';
- const paso=!j.kp?0:(j.ki==0&&j.kd<5)?0:(j.ki==0)?1:(M&&Math.abs(M.med)>.3)?2:3;
+ const C=CTRL[j.ctrl];let paso=3;
+ if(j.ctrl==2)paso=0;else if(!j[C.fuerza]||(M==null&&j.modo!=2))paso=0;else if(sug&&/amortig|Vibraci/.test(sug.p))paso=1;else if(j.ctrl==1&&M&&Math.abs(M.med)>.3)paso=2;
  document.querySelectorAll('#pasos li').forEach((li,i)=>li.classList.toggle('act',i==paso));
  const b=$('bAuto');
  if(j.af==1){b.textContent='■ Detener auto-sintonía';$('prog').style.width=Math.max(3,Math.min(100,j.ar/8*100))+'%';
@@ -400,7 +430,7 @@ function actualizar(j){
  else{b.textContent='Auto-sintonizar PID';
   if(j.af==2){$('prog').style.width='100%';$('msgAuto').textContent=`Listo · error −${Math.max(0,100*(1-j.j/j.j0)).toFixed(0)} %. PARO y luego Guardar en ESP32.`}
   else if(j.af==3)$('msgAuto').textContent='Cancelada: '+j.am}
- b.disabled=!(j.af==1||(j.modo==2&&!j.lqr));
+ b.disabled=!(j.af==1||(j.modo==2&&j.ctrl!=2));
  if(!pausado)dibujar();
 }
 async function bucle(){
@@ -430,10 +460,10 @@ void manejarDatos() {
     const app::Resumen r = app::resumen();
 
     int k = snprintf(g_json, sizeof(g_json),
-                     "{\"i\":%lu,\"modo\":%u,\"falla\":\"%s\",\"lqr\":%s,\"kp\":%.3f,\"ki\":%.3f,\"kd\":%.3f,"
+                     "{\"i\":%lu,\"modo\":%u,\"falla\":\"%s\",\"ctrl\":%u,\"kp\":%.5g,\"ki\":%.5g,\"kd\":%.5g,\"bias\":%.4g,"
                      "\"so\":%lu,\"af\":%u,\"ar\":%d,\"ap\":%d,\"j0\":%.4g,\"j\":%.4g,\"am\":\"%s\",\"m\":[",
-                     static_cast<unsigned long>(siguiente), r.modo, r.falla, r.lqr ? "true" : "false", r.kp, r.ki,
-                     r.kd, static_cast<unsigned long>(r.sobretiempos), r.autoFase, r.autoRonda, r.autoPruebas,
+                     static_cast<unsigned long>(siguiente), r.modo, r.falla, r.control, r.kp, r.ki,
+                     r.kd, r.bias, static_cast<unsigned long>(r.sobretiempos), r.autoFase, r.autoRonda, r.autoPruebas,
                      r.autoJ0, r.autoJ, r.autoMensaje);
     constexpr float GRADOS = 180.0f / PI_F;
     for (uint32_t i = 0; i < n && k < static_cast<int>(sizeof(g_json)) - 64; ++i) {
@@ -470,12 +500,13 @@ void manejarComando() {
     } else if (c == "b") {
         app::comando('b');
         responderJson(true, "Auto-sintonía detenida: quedan las mejores ganancias encontradas.");
-    } else if (c == "p" || c == "l") {
-        app::usarLQR(c == "l");
-        responderJson(true, c == "l" ? "Balanceo con LQR." : "Balanceo con PID.");
-    } else if (c == "r") {
-        app::gananciasSimulacion();
-        responderJson(true, "Ganancias de la simulación aplicadas.");
+    } else if (c == "r" || c == "p" || c == "l") {
+        app::usarControl(c == "r" ? 0 : (c == "p" ? 1 : 2));
+        responderJson(true, c == "r" ? "Control REF (algoritmo del proyecto de referencia)."
+                                     : (c == "p" ? "Control PID (simulación)." : "Control LQR."));
+    } else if (c == "d") {
+        app::gananciasPorDefecto();
+        responderJson(true, "Ganancias por defecto aplicadas.");
     } else if (c == "s") {
         const bool ok = app::guardarGanancias();
         responderJson(ok, ok ? "Guardadas: se cargan solas al encender."
@@ -489,7 +520,8 @@ void manejarPID() {
     const float kp = g_servidor.arg("kp").toFloat();
     const float ki = g_servidor.arg("ki").toFloat();
     const float kd = g_servidor.arg("kd").toFloat();
-    const bool ok = app::ganancias(kp, ki, kd);
+    const float bias = g_servidor.hasArg("bias") ? g_servidor.arg("bias").toFloat() : app::resumen().bias;
+    const bool ok = app::ganancias(kp, ki, kd, bias);
     responderJson(ok, ok ? "Ganancias aplicadas." : "No se aplicaron (auto-sintonía en curso o valor negativo).");
 }
 

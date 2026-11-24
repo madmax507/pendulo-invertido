@@ -27,6 +27,30 @@ struct PID {
     float calcular(const Estado& x);
 };
 
+// Control "REF": el algoritmo del proyecto de referencia (Arduino UNO Q Inverted Pendulum PID UI,
+// mismo encoder, motor y driver). Trabaja en GRADOS y su salida es cuánto se mueve el brazo en cada
+// ciclo del lazo (una velocidad), no una aceleración:
+//     move_deg = Kp·α + Ki·∫α + Kd·α̇ + bias      (α en °, ∫α en °·s, α̇ en °/s)
+// Por eso sus ganancias son tan pequeñas: su Ki hace el trabajo de nuestro Kp y su Kp el de nuestro Kd
+// (con el lazo a 200 Hz, Ki = 2 ≈ Kp 400 y Kp = 0.09 ≈ Kd 18 en unidades de aceleración).
+namespace ref {
+constexpr float KP = 0.09f;             // ganancias por defecto del proyecto de referencia
+constexpr float KI = 2.0f;
+constexpr float KD = 0.0f;
+constexpr float BIAS = 0.0f;
+constexpr float MOVE_MAX = 20.0f;       // tope de movimiento por ciclo [°] (igual que la referencia)
+constexpr float INTEGRAL_MAX = 2000.0f; // anti-windup [°·s] (igual que la referencia)
+}  // namespace ref
+
+struct PIDRef {
+    float kp = ref::KP, ki = ref::KI, kd = ref::KD, bias = ref::BIAS;
+    float integral = 0.0f;
+
+    void reiniciar() { integral = 0.0f; }
+    // Devuelve move_deg: grados que debe avanzar el brazo en este ciclo
+    float calcular(const Estado& x);
+};
+
 // LQR de 4 estados: u = -K·x con x = [θ, θ̇, α, α̇] (K de la simulación)
 float lqr(const Estado& x);
 

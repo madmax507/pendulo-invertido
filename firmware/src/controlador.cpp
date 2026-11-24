@@ -54,6 +54,15 @@ float PID::calcular(const Estado& x) {
     return kp * alfa + ki * integral + kd * deriv;
 }
 
+// ---------------- REF (algoritmo del proyecto de referencia) ----------------
+float PIDRef::calcular(const Estado& x) {
+    constexpr float GRADOS = 180.0f / PI_;
+    const float e = x.alfa * GRADOS;                // error respecto a la vertical [°]
+    integral = saturar(integral + e * sim::TS, -ref::INTEGRAL_MAX, ref::INTEGRAL_MAX);
+    const float mover = kp * e + ki * integral + kd * x.alfad * GRADOS + bias;
+    return saturar(mover, -ref::MOVE_MAX, ref::MOVE_MAX);
+}
+
 // ---------------- LQR ----------------
 float lqr(const Estado& x) {
     return -(sim::LQR_K[0] * x.theta + sim::LQR_K[1] * x.thetad

@@ -73,11 +73,12 @@ pio device monitor           # monitor serie a 921600 baudios
 | `g` | Iniciar: swing-up (o balanceo directo si el péndulo ya está casi vertical) |
 | `x` | Paro: motor apagado |
 | `h` | *Home*: declara θ = 0 y α = π (solo en reposo) |
-| `p` / `l` | Balanceo con PID / con LQR |
 | `kp <v>`, `ki <v>`, `kd <v>` | Ajustar las ganancias del PID en caliente (ej. `kp 250`) |
 | `a` / `b` | Iniciar / detener la auto-sintonía del PID (con el péndulo balanceando) |
 | `k` | Empujón de prueba (en balanceo) |
-| `r` / `s` | Ganancias de la simulación / guardarlas en la flash (con el motor parado) |
+| `r` / `p` / `l` | Control REF (por defecto) / PID / LQR |
+| `bias <v>` | Bias del modo REF |
+| `d` / `s` | Ganancias por defecto / guardarlas en la flash (con el motor parado) |
 | `?` | Estado actual |
 
 **Procedimiento de arranque:** (1) con el motor sin energía, coloca el brazo en la posición *home* (centrado) y
@@ -128,6 +129,34 @@ cd simulacion
 - [ ] **Encoder a 5 V:** el ESP32 tolera 3.3 V en sus pines; usar adaptación de niveles (ver `hardware/README.md`).
 - [ ] **Swing-up:** probar primero con `U_MAX` reducido y alguien listo con el paro (`x`) o la fuente. Los parámetros
   `SW_*` salen de simulación y son sensibles.
+
+## Control REF (por defecto): el algoritmo del proyecto de referencia
+
+El balanceo usa por defecto el algoritmo del proyecto
+[Arduino UNO Q Inverted Pendulum PID UI](https://projecthub.arduino.cc/Arduino_Genuino/arduino-uno-q-inverted-pendulum-pid-ui-e8833f),
+que usa el mismo encoder (C38S6G5-1000Z-G24N), Nema 17 y A4988, adaptado al ESP32:
+
+```
+move_deg = Kp·α + Ki·∫α + Kd·α̇ + bias     (α en grados; tope ±20° por ciclo, ∫α acotada a ±2000 °·s)
+```
+
+`move_deg` son los grados que avanza el brazo en cada ciclo (en la referencia, `stepper.move()`); aquí se
+convierte en una velocidad objetivo (× 200 Hz) que se sigue con el límite de aceleración del motor. Ganancias
+por defecto: **Kp 0.09, Ki 2, Kd 0, Bias 0** (las de la referencia). Su Ki da la *fuerza* y su Kp la
+*amortiguación*; con 200 Hz equivalen a Kp ≈ 400 y Kd ≈ 18 del PID en aceleración.
+
+Cambios respecto a la referencia: lazo fijo a 200 Hz con temporizador (allí depende de la velocidad de
+`loop()`), encoder a 4000 cuentas/vuelta (allí 1000) y centrado suave del brazo (`REF_KTH`, `REF_KTHI`):
+sin él, en simulación el brazo llega al límite en ~11 s (la referencia lo frena con un tope de 360°).
+El empujón de prueba en este modo es un golpe de velocidad del brazo.
+
+```bash
+g++ -O2 -std=c++17 -Iinclude pruebas/host_ref.cpp src/controlador.cpp -o host_ref
+./host_ref 0.09 2 0 1    # 60 s estable; empujón: pico 2.3°, se asienta en 0.6 s
+```
+
+El PID en aceleración (`p`) y el LQR (`l`) siguen disponibles; `r` vuelve a REF. Las ganancias de REF y
+PID se guardan por separado en la flash, junto con el controlador elegido.
 
 ## Interfaz web (computadora o celular)
 

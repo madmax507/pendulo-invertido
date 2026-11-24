@@ -39,6 +39,12 @@ constexpr float SW_TIMEOUT_S = 15.0f;         // si el swing-up no captura en es
 constexpr float PID_KTH = 3.0f;               // [1/s²]
 constexpr float PID_KTHD = 3.0f;              // [1/s]
 
+// ---------------- Centrado del brazo en modo REF ----------------
+// El algoritmo de referencia tampoco mira θ (allí lo frena un tope de 360°). Como su salida es una
+// velocidad, el centrado equivalente al del modo PID es v += KTH·θ + KTHI·∫θ.
+constexpr float REF_KTH = 3.0f;               // [1/s]
+constexpr float REF_KTHI = 3.0f;              // [1/s²]
+
 // ---------------- Empujón de prueba (botón EMPUJÓN de la web, comando k) ----------------
 // Suma EMPUJON_U a u durante EMPUJON_T segundos estando en balanceo: una perturbación repetible para
 // comparar ganancias. En simulación inclina el péndulo ~5° (el corte de seguridad es 20°).

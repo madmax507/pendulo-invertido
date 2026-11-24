@@ -66,10 +66,15 @@ portMUX_TYPE g_histMux = portMUX_INITIALIZER_UNLOCKED;
 volatile Modo g_modo = Modo::ESPERA;
 volatile Falla g_falla = Falla::NINGUNA;
 volatile char g_comando = 0;              // loop() → lazo: 'g' (iniciar), 'x' (paro), 'h' (home)
-volatile bool g_usaLQR = false;           // controlador de balanceo: false = PID, true = LQR
+// Controlador de balanceo. REF (por defecto) = algoritmo del proyecto de referencia (salida en
+// velocidad, ganancias en grados); PID = PID en aceleración de la simulación; LQR = de la simulación.
+enum Control : uint8_t { CTRL_REF = 0, CTRL_PID = 1, CTRL_LQR = 2 };
+volatile uint8_t g_control = CTRL_REF;
 volatile uint32_t g_sobretiempos = 0;     // veces que el lazo tardó más que su periodo
 
 ctrl::PID g_pid;                          // ganancias ajustables por Serial / web
+ctrl::PIDRef g_ref;                       // ídem para el modo REF (incluye bias)
+float g_intTheta = 0.0f;                  // ∫θ para el centrado del brazo en modo REF
 autosint::Sintonizador g_auto;            // auto-sintonía del PID (corre dentro del lazo de control)
 uint32_t g_empujon = 0;                   // ticks que faltan del empujón de prueba
 float g_empujonSigno = 1.0f;              // alterna el sentido en cada empujón
@@ -90,6 +95,27 @@ void apagar(Modo nuevo, Falla falla) {
     g_modo = nuevo;
 }
 
+// Ganancias del controlador activo (REF o PID) como arreglo, para la auto-sintonía y la web
+void leerGanancias(float g[3]) {
+    if (g_control == CTRL_REF) {
+        g[0] = g_ref.kp; g[1] = g_ref.ki; g[2] = g_ref.kd;
+    } else {
+        g[0] = g_pid.kp; g[1] = g_pid.ki; g[2] = g_pid.kd;
+    }
+}
+void ponerGanancias(const float g[3]) {
+    if (g_control == CTRL_REF) {
+        g_ref.kp = g[0]; g_ref.ki = g[1]; g_ref.kd = g[2];
+    } else {
+        g_pid.kp = g[0]; g_pid.ki = g[1]; g_pid.kd = g[2];
+    }
+}
+void reiniciarControl() {
+    g_pid.reiniciar();
+    g_ref.reiniciar();
+    g_intTheta = 0.0f;
+}
+
 void atenderComando(char c, const ctrl::Estado& x) {
     const Modo modo = g_modo;
     const bool quieto = (modo == Modo::ESPERA || modo == Modo::FALLO);
@@ -108,7 +134,7 @@ void atenderComando(char c, const ctrl::Estado& x) {
             break;
         case 'g':                                     // iniciar
             if (quieto && fabsf(x.theta) < sim::THETA_LIMITE) {
-                g_pid.reiniciar();
+                reiniciarControl();
                 g_v = 0.0f;
                 g_falla = Falla::NINGUNA;
                 g_tickInicio = g_tick;
@@ -118,9 +144,10 @@ void atenderComando(char c, const ctrl::Estado& x) {
             }
             break;
         case 'a':                                     // auto-sintonía: solo mientras ya balancea
-            if (modo == Modo::BALANCEO && !g_auto.activo()) {
-                g_usaLQR = false;
-                g_auto.iniciar(sim::TS, g_pid.kp, g_pid.ki, g_pid.kd);
+            if (modo == Modo::BALANCEO && !g_auto.activo() && g_control != CTRL_LQR) {
+                float g[3];
+                leerGanancias(g);
+                g_auto.iniciar(sim::TS, g[0], g[1], g[2]);
             }
             break;
         case 'k':                                     // empujón de prueba (respuesta comparable)
@@ -134,9 +161,7 @@ void atenderComando(char c, const ctrl::Estado& x) {
             if (g_auto.activo()) {
                 float g[3];
                 g_auto.abortar("detenida por el usuario", g);
-                g_pid.kp = g[0];
-                g_pid.ki = g[1];
-                g_pid.kd = g[2];
+                ponerGanancias(g);
             }
             break;
         default:
@@ -175,13 +200,17 @@ void pasoControl() {
     }
 
     // --- Auto-sintonía: si el péndulo dejó de balancear con PID, se cancela con las mejores ganancias ---
-    if (g_auto.activo() && (modo != Modo::BALANCEO || g_usaLQR)) {
+    // (la auto-sintonía guarda a qué controlador pertenecen las ganancias: si se cambia, se cancela)
+    static uint8_t controlAuto = CTRL_REF;
+    if (!g_auto.activo()) controlAuto = g_control;
+    if (g_auto.activo() && (modo != Modo::BALANCEO || g_control != controlAuto)) {
         float g[3];
-        g_auto.abortar(g_usaLQR ? "cancelada: se cambió a LQR"
-                                : "cancelada: el péndulo cayó o se detuvo (quedan las mejores ganancias)", g);
-        g_pid.kp = g[0];
-        g_pid.ki = g[1];
-        g_pid.kd = g[2];
+        const uint8_t actual = g_control;
+        g_control = controlAuto;                       // devolver las ganancias al controlador correcto
+        g_auto.abortar(actual != controlAuto ? "cancelada: se cambió de controlador"
+                                             : "cancelada: el péndulo cayó o se detuvo (quedan las mejores ganancias)", g);
+        ponerGanancias(g);
+        g_control = actual;
     }
 
     // --- Control ---
@@ -189,7 +218,7 @@ void pasoControl() {
     if (modo == Modo::SWINGUP) {
         if (ctrl::capturado(x)) {                     // el LQR ya puede atrapar: pasar a balanceo
             g_modo = modo = Modo::BALANCEO;
-            g_pid.reiniciar();
+            reiniciarControl();
         } else if ((g_tick - g_tickInicio) * sim::TS > SW_TIMEOUT_S) {
             apagar(Modo::FALLO, Falla::SIN_CAPTURA);
             modo = g_modo;
@@ -198,22 +227,30 @@ void pasoControl() {
         }
     }
     if (modo == Modo::BALANCEO) {
-        if (g_usaLQR) {
+        const uint8_t control = g_control;
+        if (g_auto.activo() && control != CTRL_LQR) {
+            float g[3];
+            leerGanancias(g);
+            g_auto.paso(x.alfa, x.alfad, g);
+            ponerGanancias(g);
+        }
+        const bool empujando = g_empujon > 0;
+        if (empujando) --g_empujon;
+        if (control == CTRL_LQR) {
             u = ctrl::lqr(x);
-        } else {
-            if (g_auto.activo()) {
-                float g[3] = {g_pid.kp, g_pid.ki, g_pid.kd};
-                g_auto.paso(x.alfa, x.alfad, g);
-                g_pid.kp = g[0];
-                g_pid.ki = g[1];
-                g_pid.kd = g[2];
-            }
+            if (empujando) u += g_empujonSigno * EMPUJON_U;
+        } else if (control == CTRL_PID) {
             // PID sobre α + centrado suave del brazo (sin él, el brazo deriva hasta el límite; ver config.h)
             u = g_pid.calcular(x) + PID_KTH * x.theta + PID_KTHD * x.thetad;
-        }
-        if (g_empujon > 0) {                          // perturbación de prueba (sale de u, no del control)
-            u += g_empujonSigno * EMPUJON_U;
-            --g_empujon;
+            if (empujando) u += g_empujonSigno * EMPUJON_U;
+        } else {
+            // REF: move_deg por ciclo → velocidad objetivo del brazo (como stepper.move() de la referencia).
+            // Se sigue con el mismo límite de aceleración que el resto (su stepper usa 60000 pasos/s² ≈ 118 rad/s²).
+            g_intTheta += x.theta * sim::TS;
+            float vObj = g_ref.calcular(x) * (PI_F / 180.0f) * sim::FS;
+            vObj += REF_KTH * x.theta + REF_KTHI * g_intTheta;     // centrado del brazo (ver config.h)
+            if (empujando) vObj += g_empujonSigno * EMPUJON_U * EMPUJON_T;   // empujón = golpe de velocidad
+            u = (vObj - g_v) / sim::TS;
         }
     } else {
         g_empujon = 0;
@@ -264,10 +301,10 @@ void imprimirAyuda() {
     Serial.println("# Pendulo invertido rotatorio. Comandos (terminar con Enter):");
     Serial.println("#   g = iniciar (swing-up, o balanceo si el pendulo ya esta vertical)");
     Serial.println("#   x = paro (motor apagado)   h = home (theta=0, alfa=180 colgando; solo en reposo)");
-    Serial.println("#   p = balanceo con PID       l = balanceo con LQR       ? = estado");
-    Serial.println("#   kp <v> | ki <v> | kd <v> = ajustar ganancias del PID");
+    Serial.println("#   r = control REF (proyecto de referencia, por defecto)   p = PID   l = LQR   ? = estado");
+    Serial.println("#   kp <v> | ki <v> | kd <v> | bias <v> = ganancias del control activo (bias solo REF)");
     Serial.println("#   a = auto-sintonia del PID (con el pendulo balanceando)   b = detenerla");
-    Serial.println("#   r = ganancias de la simulación   s = guardar ganancias en la flash (motor parado)");
+    Serial.println("#   d = ganancias por defecto   s = guardar ganancias en la flash (motor parado)");
     Serial.println("#   k = empujon de prueba (en balanceo)");
     Serial.printf("# Web: red WiFi \"%s\" (clave %s) -> %s\n", WIFI_NOMBRE, WIFI_CLAVE, web::direccion());
     Serial.println("# Telemetria CSV: t_ms,modo,alfa_deg,alfad_rad_s,theta_deg,thetad_rad_s,u_rad_s2,f_pasos_hz");
@@ -275,9 +312,12 @@ void imprimirAyuda() {
 }
 
 void imprimirEstado() {
-    Serial.printf("# modo=%s falla=%s control=%s kp=%.2f ki=%.2f kd=%.2f sobretiempos=%lu\n",
-                  nombreModo(g_modo), nombreFalla(g_falla), g_usaLQR ? "LQR" : "PID", g_pid.kp, g_pid.ki,
-                  g_pid.kd, static_cast<unsigned long>(g_sobretiempos));
+    static const char* const NOMBRES[] = {"REF", "PID", "LQR"};
+    float g[3];
+    leerGanancias(g);
+    Serial.printf("# modo=%s falla=%s control=%s kp=%.4g ki=%.4g kd=%.4g bias=%.3g sobretiempos=%lu\n",
+                  nombreModo(g_modo), nombreFalla(g_falla), NOMBRES[g_control], g[0], g[1], g[2], g_ref.bias,
+                  static_cast<unsigned long>(g_sobretiempos));
 }
 
 void procesarLinea(char* linea) {
@@ -285,27 +325,29 @@ void procesarLinea(char* linea) {
     if (strcmp(linea, "g") == 0 || strcmp(linea, "x") == 0 || strcmp(linea, "h") == 0 ||
         strcmp(linea, "a") == 0 || strcmp(linea, "b") == 0 || strcmp(linea, "k") == 0) {
         app::comando(linea[0]);
+    } else if (strcmp(linea, "d") == 0) {
+        app::gananciasPorDefecto();
+        imprimirEstado();
     } else if (strcmp(linea, "r") == 0) {
-        app::gananciasSimulacion();
+        app::usarControl(CTRL_REF);
         imprimirEstado();
     } else if (strcmp(linea, "s") == 0) {
         Serial.println(app::guardarGanancias() ? "# ganancias guardadas" : "# primero detén el motor (x)");
     } else if (strcmp(linea, "p") == 0) {
-        g_usaLQR = false;
+        app::usarControl(CTRL_PID);
         imprimirEstado();
     } else if (strcmp(linea, "l") == 0) {
-        g_usaLQR = true;
+        app::usarControl(CTRL_LQR);
         imprimirEstado();
     } else if (strcmp(linea, "?") == 0) {
         imprimirEstado();
-    } else if (sscanf(linea, "kp %f", &valor) == 1) {
-        app::ganancias(valor, g_pid.ki, g_pid.kd);
-        imprimirEstado();
-    } else if (sscanf(linea, "ki %f", &valor) == 1) {
-        app::ganancias(g_pid.kp, valor, g_pid.kd);
-        imprimirEstado();
-    } else if (sscanf(linea, "kd %f", &valor) == 1) {
-        app::ganancias(g_pid.kp, g_pid.ki, valor);
+    } else if (sscanf(linea, "kp %f", &valor) == 1 || sscanf(linea, "ki %f", &valor) == 1 ||
+               sscanf(linea, "kd %f", &valor) == 1 || sscanf(linea, "bias %f", &valor) == 1) {
+        float g[3];
+        leerGanancias(g);
+        float bias = g_ref.bias;
+        if (linea[0] == 'b') bias = valor; else g[linea[1] == 'p' ? 0 : (linea[1] == 'i' ? 1 : 2)] = valor;
+        app::ganancias(g[0], g[1], g[2], bias);
         imprimirEstado();
     } else {
         Serial.println("# comando desconocido");
@@ -364,6 +406,12 @@ void cargarGanancias() {
     g_pid.kp = prefs.getFloat("kp", g_pid.kp);
     g_pid.ki = prefs.getFloat("ki", g_pid.ki);
     g_pid.kd = prefs.getFloat("kd", g_pid.kd);
+    g_ref.kp = prefs.getFloat("rkp", g_ref.kp);
+    g_ref.ki = prefs.getFloat("rki", g_ref.ki);
+    g_ref.kd = prefs.getFloat("rkd", g_ref.kd);
+    g_ref.bias = prefs.getFloat("rb", g_ref.bias);
+    const uint8_t c = prefs.getUChar("ctrl", CTRL_REF);
+    g_control = (c <= CTRL_LQR) ? c : static_cast<uint8_t>(CTRL_REF);
     prefs.end();
 }
 
@@ -377,10 +425,13 @@ Resumen resumen() {
     r.modo = static_cast<uint8_t>(g_modo);
     r.nombreModo = nombreModo(g_modo);
     r.falla = nombreFalla(g_falla);
-    r.lqr = g_usaLQR;
-    r.kp = g_pid.kp;
-    r.ki = g_pid.ki;
-    r.kd = g_pid.kd;
+    r.control = g_control;
+    float g[3];
+    leerGanancias(g);
+    r.kp = g[0];
+    r.ki = g[1];
+    r.kd = g[2];
+    r.bias = g_ref.bias;
     r.sobretiempos = g_sobretiempos;
     r.autoFase = static_cast<uint8_t>(g_auto.fase());
     r.autoRonda = g_auto.ronda();
@@ -393,18 +444,31 @@ Resumen resumen() {
 
 void comando(char c) { g_comando = c; }      // lo atiende el lazo de control en su próximo tick
 
-void usarLQR(bool lqr) { g_usaLQR = lqr; }
+void usarControl(uint8_t c) {
+    if (c > CTRL_LQR) return;
+    if (c != g_control) {
+        g_pid.reiniciar();            // el estado interno de un controlador no sirve para el otro
+        g_ref.reiniciar();
+    }
+    g_control = c;
+}
 
-bool ganancias(float kp, float ki, float kd) {
+bool ganancias(float kp, float ki, float kd, float bias) {
     if (g_auto.activo()) return false;
     if (kp < 0 || ki < 0 || kd < 0) return false;
-    g_pid.kp = kp;
-    g_pid.ki = ki;
-    g_pid.kd = kd;
+    const float g[3] = {kp, ki, kd};
+    ponerGanancias(g);
+    g_ref.bias = bias;
     return true;
 }
 
-void gananciasSimulacion() { ganancias(sim::PID_KP, sim::PID_KI, sim::PID_KD); }
+void gananciasPorDefecto() {
+    if (g_control == CTRL_REF) {
+        ganancias(ctrl::ref::KP, ctrl::ref::KI, ctrl::ref::KD, ctrl::ref::BIAS);
+    } else {
+        ganancias(sim::PID_KP, sim::PID_KI, sim::PID_KD, g_ref.bias);
+    }
+}
 
 bool guardarGanancias() {
     // Escribir la flash detiene la caché de ambos núcleos unos milisegundos: solo con el motor parado
@@ -414,6 +478,11 @@ bool guardarGanancias() {
     prefs.putFloat("kp", g_pid.kp);
     prefs.putFloat("ki", g_pid.ki);
     prefs.putFloat("kd", g_pid.kd);
+    prefs.putFloat("rkp", g_ref.kp);
+    prefs.putFloat("rki", g_ref.ki);
+    prefs.putFloat("rkd", g_ref.kd);
+    prefs.putFloat("rb", g_ref.bias);
+    prefs.putUChar("ctrl", g_control);
     prefs.end();
     return true;
 }
