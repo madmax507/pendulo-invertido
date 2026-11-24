@@ -76,6 +76,7 @@ pio device monitor           # monitor serie a 921600 baudios
 | `p` / `l` | Balanceo con PID / con LQR |
 | `kp <v>`, `ki <v>`, `kd <v>` | Ajustar las ganancias del PID en caliente (ej. `kp 250`) |
 | `a` / `b` | Iniciar / detener la auto-sintonía del PID (con el péndulo balanceando) |
+| `k` | Empujón de prueba (en balanceo) |
 | `r` / `s` | Ganancias de la simulación / guardarlas en la flash (con el motor parado) |
 | `?` | Estado actual |
 
@@ -128,16 +129,25 @@ cd simulacion
 - [ ] **Swing-up:** probar primero con `U_MAX` reducido y alguien listo con el paro (`x`) o la fuente. Los parámetros
   `SW_*` salen de simulación y son sensibles.
 
-## Interfaz web desde el celular
+## Interfaz web (computadora o celular)
 
-El ESP32 crea su propia red WiFi (no hace falta router ni internet):
+El ESP32 **siempre** crea su propia red WiFi **`Pendulo-ESP32`** (clave **`pendulo123`**): conéctate y abre
+**http://192.168.4.1**. Si pones el WiFi de tu casa en `config.h` (`WIFI_CASA_NOMBRE` / `WIFI_CASA_CLAVE`),
+también se conecta a él y la computadora no pierde internet: abre **http://pendulo.local** o la IP que
+imprime el Monitor Serie al arrancar.
 
-1. En el celular, conéctate a la red **`Pendulo-ESP32`** (clave **`pendulo123`**; se cambian en `config.h`).
-2. Abre **http://192.168.4.1** en el navegador.
+La página (`src/web.cpp`, sin librerías externas) está pensada para encontrar el PID rápido:
 
-La página muestra el modo, α, θ y u, una gráfica en vivo de los últimos 10 s, los botones
-**INICIAR / PARO / HOME**, el selector PID/LQR, los ajustes de Kp, Ki y Kd, y el botón de **auto-sintonía**.
-El servidor (`src/web.cpp`) corre en el núcleo 0; el lazo de control sigue en el núcleo 1 con prioridad alta.
+- **Gráfica en vivo** de α, θ y u (5, 10 o 30 s), pausa y exportar CSV.
+- **Métricas:** RMS de α, pico, media, frecuencia de oscilación, % de tiempo con el motor al tope y una
+  calidad de 0 a 100.
+- **Asistente:** diagnostica lo que ve (vibración rápida → baja Kd, oscilación lenta → sube Kd, motor al
+  tope → baja ganancias, α descentrado → sube Ki, cae al instante → sube Kp) con un botón *Aplicar*.
+- **EMPUJÓN** (comando `k`): suma 60 rad/s² durante 40 ms al brazo (`EMPUJON_U`/`EMPUJON_T` en `config.h`;
+  en simulación inclina ~5°). Mide el pico, el tiempo de asentamiento y los rebotes, y guarda cada prueba en
+  una tabla que marca la mejor y permite volver a ella con *Usar*.
+- Ajuste de ganancias con −10/−2/+2/+10 % y atajos de teclado: `Espacio` paro, `G` iniciar, `K` empujón,
+  `H` home, `Q/A` Kp ±5 %, `W/S` Ki ±5 %, `E/D` Kd ±5 %.
 
 ## Auto-sintonía del PID
 

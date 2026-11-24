@@ -9,6 +9,7 @@ namespace app {
 struct Muestra {
     uint32_t t_ms;
     uint8_t modo;               // 0 = ESPERA, 1 = SWINGUP, 2 = BALANCEO, 3 = FALLO
+    uint8_t evento;             // 1 = en esta muestra empezó un empujón de prueba
     float alfa, alfad, theta, thetad, u, f_pasos;
 };
 
@@ -28,7 +29,8 @@ struct Resumen {
 
 Resumen resumen();
 
-// 'g' iniciar, 'x' paro, 'h' home, 'a' iniciar auto-sintonía, 'b' detener auto-sintonía
+// 'g' iniciar, 'x' paro, 'h' home, 'a' iniciar auto-sintonía, 'b' detener auto-sintonía,
+// 'k' empujón de prueba (solo en balanceo)
 void comando(char c);
 
 void usarLQR(bool lqr);
@@ -44,4 +46,5 @@ uint32_t historial(uint32_t desde, Muestra* out, uint32_t max, uint32_t* copiada
 
 namespace web {
 void iniciar();                 // crea la red WiFi y lanza el servidor (tarea en el núcleo 0)
+const char* direccion();        // "192.168.4.1" o, si se conectó al WiFi de casa, también esa IP
 }

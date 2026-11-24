@@ -39,10 +39,20 @@ constexpr float SW_TIMEOUT_S = 15.0f;         // si el swing-up no captura en es
 constexpr float PID_KTH = 3.0f;               // [1/s²]
 constexpr float PID_KTHD = 3.0f;              // [1/s]
 
-// ---------------- WiFi (interfaz web para el celular) ----------------
-// El ESP32 crea su propia red: conectarse a ella desde el celular y abrir http://192.168.4.1
+// ---------------- Empujón de prueba (botón EMPUJÓN de la web, comando k) ----------------
+// Suma EMPUJON_U a u durante EMPUJON_T segundos estando en balanceo: una perturbación repetible para
+// comparar ganancias. En simulación inclina el péndulo ~5° (el corte de seguridad es 20°).
+constexpr float EMPUJON_U = 60.0f;            // [rad/s²]
+constexpr float EMPUJON_T = 0.04f;            // [s]
+
+// ---------------- WiFi (interfaz web) ----------------
+// El ESP32 SIEMPRE crea su propia red: conectarse a ella y abrir http://192.168.4.1
 constexpr const char* WIFI_NOMBRE = "Pendulo-ESP32";
 constexpr const char* WIFI_CLAVE = "pendulo123";   // mínimo 8 caracteres
+// Opcional: además se conecta al WiFi de tu casa, así la computadora no pierde internet. Abrir
+// http://pendulo.local o la IP que imprime el Monitor Serie al arrancar. Dejar "" para no usarlo.
+constexpr const char* WIFI_CASA_NOMBRE = "";
+constexpr const char* WIFI_CASA_CLAVE = "";
 
 // ---------------- Comunicación ----------------
 constexpr unsigned long SERIAL_BAUD = 921600;

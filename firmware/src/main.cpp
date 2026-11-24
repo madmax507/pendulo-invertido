@@ -71,6 +71,9 @@ volatile uint32_t g_sobretiempos = 0;     // veces que el lazo tardó más que s
 
 ctrl::PID g_pid;                          // ganancias ajustables por Serial / web
 autosint::Sintonizador g_auto;            // auto-sintonía del PID (corre dentro del lazo de control)
+uint32_t g_empujon = 0;                   // ticks que faltan del empujón de prueba
+float g_empujonSigno = 1.0f;              // alterna el sentido en cada empujón
+bool g_eventoPendiente = false;           // marcar la próxima muestra de telemetría
 
 // Estado interno del lazo (solo lo toca la tarea de control)
 float g_v = 0.0f;                         // velocidad del brazo comandada [rad/s] (integral de u)
@@ -118,6 +121,13 @@ void atenderComando(char c, const ctrl::Estado& x) {
             if (modo == Modo::BALANCEO && !g_auto.activo()) {
                 g_usaLQR = false;
                 g_auto.iniciar(sim::TS, g_pid.kp, g_pid.ki, g_pid.kd);
+            }
+            break;
+        case 'k':                                     // empujón de prueba (respuesta comparable)
+            if (modo == Modo::BALANCEO && !g_auto.activo() && g_empujon == 0) {
+                g_empujon = static_cast<uint32_t>(EMPUJON_T / sim::TS + 0.5f);
+                g_empujonSigno = -g_empujonSigno;
+                g_eventoPendiente = true;
             }
             break;
         case 'b':                                     // detener la auto-sintonía (quedan las mejores)
@@ -201,6 +211,12 @@ void pasoControl() {
             // PID sobre α + centrado suave del brazo (sin él, el brazo deriva hasta el límite; ver config.h)
             u = g_pid.calcular(x) + PID_KTH * x.theta + PID_KTHD * x.thetad;
         }
+        if (g_empujon > 0) {                          // perturbación de prueba (sale de u, no del control)
+            u += g_empujonSigno * EMPUJON_U;
+            --g_empujon;
+        }
+    } else {
+        g_empujon = 0;
     }
 
     // --- Actuación: u (aceleración) se integra a velocidad y de ahí a frecuencia de pasos ---
@@ -217,8 +233,10 @@ void pasoControl() {
     // --- Telemetría (decimada; en ESPERA solo 5 Hz para no saturar el puerto) ---
     const bool enMarcha = (modo == Modo::SWINGUP || modo == Modo::BALANCEO);
     if (g_tick % TELEMETRIA_DIV == 0) {
-        const Muestra m{millis(), static_cast<uint8_t>(modo), x.alfa, x.alfad, x.theta, x.thetad, u,
+        const Muestra m{static_cast<uint32_t>(millis()), static_cast<uint8_t>(modo),
+                        static_cast<uint8_t>(g_eventoPendiente ? 1 : 0), x.alfa, x.alfad, x.theta, x.thetad, u,
                         fabsf(g_v) * PASOS_POR_VUELTA / (2.0f * PI_F)};
+        g_eventoPendiente = false;
         portENTER_CRITICAL(&g_histMux);               // historial para la web: siempre a 50 Hz
         g_hist[g_histTotal % HIST] = m;
         ++g_histTotal;
@@ -250,7 +268,8 @@ void imprimirAyuda() {
     Serial.println("#   kp <v> | ki <v> | kd <v> = ajustar ganancias del PID");
     Serial.println("#   a = auto-sintonia del PID (con el pendulo balanceando)   b = detenerla");
     Serial.println("#   r = ganancias de la simulación   s = guardar ganancias en la flash (motor parado)");
-    Serial.printf("# Web: red WiFi \"%s\" (clave %s) -> http://192.168.4.1\n", WIFI_NOMBRE, WIFI_CLAVE);
+    Serial.println("#   k = empujon de prueba (en balanceo)");
+    Serial.printf("# Web: red WiFi \"%s\" (clave %s) -> %s\n", WIFI_NOMBRE, WIFI_CLAVE, web::direccion());
     Serial.println("# Telemetria CSV: t_ms,modo,alfa_deg,alfad_rad_s,theta_deg,thetad_rad_s,u_rad_s2,f_pasos_hz");
     Serial.println("# modo: 0=ESPERA 1=SWINGUP 2=BALANCEO 3=FALLO");
 }
@@ -264,7 +283,7 @@ void imprimirEstado() {
 void procesarLinea(char* linea) {
     float valor = 0.0f;
     if (strcmp(linea, "g") == 0 || strcmp(linea, "x") == 0 || strcmp(linea, "h") == 0 ||
-        strcmp(linea, "a") == 0 || strcmp(linea, "b") == 0) {
+        strcmp(linea, "a") == 0 || strcmp(linea, "b") == 0 || strcmp(linea, "k") == 0) {
         app::comando(linea[0]);
     } else if (strcmp(linea, "r") == 0) {
         app::gananciasSimulacion();
