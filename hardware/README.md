@@ -28,8 +28,7 @@ Componentes y conexiones del prototipo construido. Para el orden de montaje, sig
 | Adaptador D2 (encoder a varilla) | 18 × 14 × 20 |
 | Varilla | 150 × 18 × 8 |
 
-Los archivos para imprimir están en [`piezas/`](piezas/README.md). Faltan los del adaptador D2 y la varilla,
-y las medidas del rodamiento.
+Los archivos de las cinco piezas están en [`piezas/`](piezas/README.md).
 
 ## Conexiones
 
