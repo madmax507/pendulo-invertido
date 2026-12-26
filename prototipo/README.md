@@ -9,6 +9,7 @@ Código y datos del péndulo de Furuta montado con ESP32, driver A4988 y encoder
 | `vb/` | Versión anterior: interfaz en Visual Basic (.NET 7) |
 
 - [`informe_furuta.pdf`](informe_furuta.pdf): informe del proyecto (diseño, modelo, sintonía y resultados).
+- [`presentacion_furuta.pptx`](presentacion_furuta.pptx): presentación del proyecto, con dos videos del prototipo funcionando.
 - [`INSTALAR_EN_OTRA_PC.txt`](INSTALAR_EN_OTRA_PC.txt): cómo usar la versión actual en otra computadora.
 - [`LEEME.txt`](LEEME.txt): conexiones y uso de la versión anterior.
 
