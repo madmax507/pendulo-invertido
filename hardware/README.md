@@ -15,9 +15,9 @@ Componentes y conexiones del prototipo construido. Para el orden de montaje, sig
 | Fuente | 1 | Conmutada de 12 V |
 | Capacitor electrolítico | 1 | 100 µF, 25 V o más, entre VMOT y GND, cerca del driver |
 | Resistencias | 2 y 1 | Dos de 2.2 kΩ (señales del encoder) y una de 10 kΩ (ENABLE) |
-| Rodamiento | 1 | Apoya el eje del encoder en el brazo |
-| Tornillos | 15 | Ver [tornillería](#tornillería) |
-| Tuercas M3 | 4 | Para unir la torre con la base |
+| Rodamiento | – | El brazo no tiene alojamiento para uno aparte: su agujero de 20.6 mm deja pasar el frente del encoder |
+| Tornillos M3 | 15 | De 6, 8 y 12 mm; ver [tornillería](#tornillería) |
+| Tuercas M3 | 6 | 4 para la base y 2 para el brazo |
 | Placa perforada, borneras y cables | | |
 
 ### Piezas impresas en PLA
@@ -34,19 +34,30 @@ Los archivos de las cinco piezas están en [`piezas/`](piezas/README.md).
 
 ### Tornillería
 
-| Unión | Tornillos | Medida |
+Todo es M3: **15 tornillos y 6 tuercas**.
+
+| Unión | Tornillos | Tuercas | Dónde va la tuerca |
+|---|---|---|---|
+| Torre con base | 4 de M3 × 12 | 4 | Hueco hexagonal bajo la base |
+| Motor con torre | 4 de M3 × 6 | – | Rosca en el motor |
+| Encoder con brazo | 3 de M3 × 6 | – | Rosca en el encoder |
+| Brazo con eje del motor | 2 de M3 × 8 | 2 | Ranuras en el cuello del brazo |
+| Varilla con adaptador D2 | 2 de M3 × 12 | – | Rosca directo en los agujeros de 2.8 mm del adaptador |
+
+Para comprar: 6 de M3 × 12, 2 de M3 × 8, 7 de M3 × 6 y 6 tuercas M3.
+
+Las cantidades y los espesores están **medidos** en los modelos 3D. Los largos están **calculados** a partir de
+ellos, no comprobados en el prototipo:
+
+| Unión | Medido en los modelos | Por qué ese largo |
 |---|---|---|
-| Torre con base | 4, con 4 tuercas | M3; la tuerca entra en el hueco hexagonal bajo la base |
-| Motor con torre | 4 | M3 |
-| Encoder con brazo | 3 | M3 |
-| Brazo con eje del motor | 2 | M3 |
-| Varilla con adaptador D2 | 2, en diagonal | M3 |
-| **Total** | **15 tornillos y 4 tuercas** | |
+| Torre con base | 3 mm de la torre + 7 mm de la base, y hueco de 3 mm para la tuerca (5.7 mm entre caras) | 10 mm de material y 2 mm dentro de la tuerca, sin salir por debajo |
+| Motor con torre | Pared de 3 mm; agujeros a 31 mm | La [hoja de datos](https://files.omc-stepperonline.com/17HE15-1504S_Full_Datasheet.pdf) da 4 mm de rosca como mínimo; un tornillo de más de 7 mm puede chocar con el fondo |
+| Encoder con brazo | Pared de 3 mm; agujeros en un círculo de 30 mm | Quedan 3 mm dentro del encoder; confirma la profundidad de rosca del tuyo |
+| Brazo con eje del motor | 6.4 y 6.9 mm desde fuera hasta el eje; ranuras de 2.7 mm | Llega al eje y lo aprieta |
+| Varilla con adaptador D2 | 8 mm de la varilla + 4 mm del adaptador; agujeros separados 12 × 14 mm | 12 mm en total |
 
-Las cantidades salen de los agujeros de las piezas y de las fotos del prototipo. Las medidas M3 están
-**deducidas** del diámetro de los agujeros: pruébalas en tus piezas antes de comprar todo. Falta indicar el largo.
-
-La base tiene además dos agujeros de 4.5 mm en las esquinas para atornillarla a una mesa (M4, opcional).
+La base tiene además dos agujeros de 4.5 mm en las esquinas para atornillarla a una mesa (2 de M4, opcionales).
 El prototipo se sujetó con una prensa.
 
 ## Conexiones

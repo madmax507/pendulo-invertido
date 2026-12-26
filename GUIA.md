@@ -20,13 +20,16 @@ También necesitas:
 Imprime las piezas de [`hardware/piezas/`](hardware/piezas/README.md); el prototipo usa PLA. La varilla
 está en formato de Fusion y hay que exportarla antes de imprimir.
 
-Necesitas 15 tornillos y 4 tuercas; las medidas están en [tornillería](hardware/README.md#tornillería).
+Necesitas 15 tornillos M3 y 6 tuercas M3. Los largos salen de los modelos 3D y se explican en
+[tornillería](hardware/README.md#tornillería).
 
-1. Fija la torre (2) sobre la base (1) con 4 tornillos y 4 tuercas, que entran por debajo de la base.
-2. Monta el motor (3) dentro de la torre, con el eje hacia arriba, y fíjalo con 4 tornillos.
-3. Coloca el brazo (4) en el eje del motor y apriétalo con 2 tornillos.
-4. Fija el encoder (5) en el brazo con 3 tornillos, con el rodamiento de apoyo.
-5. Une la varilla (7) al adaptador D2 (6) con 2 tornillos en diagonal y colócalo en el eje del encoder.
+1. Fija la torre (2) sobre la base (1) con 4 tornillos M3 × 12 y 4 tuercas, que entran por debajo de la base.
+2. Monta el motor (3) dentro de la torre, con el eje hacia arriba, y fíjalo con 4 tornillos M3 × 6.
+3. Mete 2 tuercas en las ranuras del cuello del brazo (4), colócalo en el eje del motor y apriétalo con
+   2 tornillos M3 × 8.
+4. Fija el encoder (5) en el brazo con 3 tornillos M3 × 6.
+5. Une la varilla (7) al adaptador D2 (6) con 2 tornillos M3 × 12, en los agujeros
+   de 2.8 mm, y colócalo en el eje del encoder.
 6. Sujeta la base a la mesa con la prensa.
 7. Gira el brazo a mano 270° hacia cada lado y comprueba que el cable del encoder no se tensa.
 

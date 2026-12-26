@@ -14,18 +14,20 @@ El prototipo se imprimió en PLA.
 
 ## Agujeros
 
-Son los diámetros del modelo; el tornillo debe ser un poco más delgado.
+Son los diámetros del modelo. Los tornillos que van en cada uno están en
+[tornillería](../README.md#tornillería).
 
 | Dónde | Cantidad | Diámetro |
 |---|---|---|
-| Unión de la torre con la base | 4 | 4.0 en la torre, 3.6 en la base |
+| Unión de la torre con la base | 4 | 4.0 en la torre, 3.6 en la base, con hueco para tuerca M3 |
 | Fijación del motor en la torre | 4 | 3.1 |
 | Fijación del encoder en el brazo | 3 | 3.8 |
 | Agujero central del brazo, para el encoder | 1 | 20.6 |
-| Sujeción del brazo al eje del motor | 2 posiciones | 3.2 |
+| Sujeción del brazo al eje del motor | 2 | 3.2, con ranura para tuerca M3 |
 | Esquinas de la base | 2 | 4.5, con hueco de 9.2 para la cabeza |
 | Agujero en D del adaptador D2, para el eje del encoder | 1 | 6.0, con 5.8 hasta la cara plana |
-| Unión del adaptador D2 con la varilla | 2 y 2 | 4.0 y 2.8, en diagonal |
+| Unión del adaptador D2 con la varilla | 2 y 2 | 4.0 y 2.8, en diagonales opuestas |
+| Cabeza de la varilla | 9 | 3.0, separados 6 × 7 |
 
 ## Varilla
 
