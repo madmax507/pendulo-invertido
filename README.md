@@ -28,7 +28,7 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 | Carpeta | Contenido |
 |---|---|
 | [`GUIA.md`](GUIA.md) | Pasos para replicar el péndulo |
-| [`hardware/`](hardware/README.md) | Lista de componentes, conexiones, plano y créditos del diseño mecánico |
+| [`hardware/`](hardware/README.md) | Lista de componentes, conexiones, plano, [piezas para imprimir](hardware/piezas/README.md) y créditos del diseño mecánico |
 | [`prototipo/`](prototipo/README.md) | **Lo que corre en el montaje real:** firmware del ESP32, aplicación de MATLAB y datos de las pruebas |
 | [`sintonizacion/`](sintonizacion/README.md) | Ganancias finales, cómo se obtuvieron y resultados |
 | [`documentos/`](documentos) | [Informe](documentos/informe_furuta.pdf), [presentación](documentos/presentacion_furuta.pptx) e imágenes |

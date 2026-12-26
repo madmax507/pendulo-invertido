@@ -3,9 +3,6 @@
 Pasos para construir el péndulo, cargar el programa y equilibrarlo. Los detalles de diseño están en el
 [informe](documentos/informe_furuta.pdf).
 
-> **Piezas impresas:** los archivos STL todavía no están en el repositorio. Mientras tanto, el
-> [plano](documentos/imagenes/plano.png) da las medidas generales, pero no alcanza para reproducir las piezas exactas.
-
 ## 1. Consigue los materiales
 
 La lista completa, con los modelos usados, está en [`hardware/`](hardware/README.md#lista-de-componentes).
@@ -19,6 +16,10 @@ También necesitas:
 ## 2. Arma la estructura
 
 <p align="center"><img src="documentos/imagenes/vista-explotada.jpg" width="420" alt="Vista explotada con las siete piezas numeradas"></p>
+
+Imprime las piezas de [`hardware/piezas/`](hardware/piezas/README.md); el prototipo usa PLA. Ahí están la base,
+la torre y el brazo. El adaptador D2 y la varilla todavía no están: sus medidas generales aparecen en el
+[plano](documentos/imagenes/plano.png).
 
 1. Fija la torre (2) sobre la base (1).
 2. Monta el motor (3) dentro de la torre, con el eje hacia arriba.
