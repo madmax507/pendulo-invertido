@@ -16,7 +16,9 @@ Componentes y conexiones del prototipo construido. Para el orden de montaje, sig
 | Capacitor electrolítico | 1 | 100 µF, 25 V o más, entre VMOT y GND, cerca del driver |
 | Resistencias | 2 y 1 | Dos de 2.2 kΩ (señales del encoder) y una de 10 kΩ (ENABLE) |
 | Rodamiento | 1 | Apoya el eje del encoder en el brazo |
-| Placa perforada, borneras, cables y tornillos | | |
+| Tornillos | 15 | Ver [tornillería](#tornillería) |
+| Tuercas M3 | 4 | Para unir la torre con la base |
+| Placa perforada, borneras y cables | | |
 
 ### Piezas impresas en PLA
 
@@ -29,6 +31,23 @@ Componentes y conexiones del prototipo construido. Para el orden de montaje, sig
 | Varilla | 150 × 18 × 8 |
 
 Los archivos de las cinco piezas están en [`piezas/`](piezas/README.md).
+
+### Tornillería
+
+| Unión | Tornillos | Medida |
+|---|---|---|
+| Torre con base | 4, con 4 tuercas | M3; la tuerca entra en el hueco hexagonal bajo la base |
+| Motor con torre | 4 | M3 |
+| Encoder con brazo | 3 | M3 |
+| Brazo con eje del motor | 2 | M3 |
+| Varilla con adaptador D2 | 2, en diagonal | M3 |
+| **Total** | **15 tornillos y 4 tuercas** | |
+
+Las cantidades salen de los agujeros de las piezas y de las fotos del prototipo. Las medidas M3 están
+**deducidas** del diámetro de los agujeros: pruébalas en tus piezas antes de comprar todo. Falta indicar el largo.
+
+La base tiene además dos agujeros de 4.5 mm en las esquinas para atornillarla a una mesa (M4, opcional).
+El prototipo se sujetó con una prensa.
 
 ## Conexiones
 
