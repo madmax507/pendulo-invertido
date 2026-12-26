@@ -76,7 +76,7 @@ Si prefieres que el brazo gire en el otro sentido en la prueba, usa **Invertir m
 
 ## 5. Swing-up (levantar el péndulo solo)
 
-**Todavía sin probar en el péndulo real**: solo en simulación.
+Probado en el péndulo real: tarda unos 2.2 s en subir.
 
 Antes de la primera vez:
 
@@ -162,8 +162,8 @@ tengas la mano cerca del brazo si vas a soltar el péndulo con INICIAR o a darle
 
 En simulación (golpes de 150 a 600 °/s, masas de A = 60 a 140), terminó arriba en ~93 % de los casos,
 normalmente en 2–3 s (hasta ~6 s con el péndulo más pesado). Falla sobre todo con A muy baja (péndulo
-muy pesado o largo, ~80 %) y a veces el brazo se acerca al límite de ±270°. **Sin probar todavía en el
-péndulo real.**
+muy pesado o largo, ~80 %) y a veces el brazo se acerca al límite de ±270°. Probado en el
+péndulo real: volvió a la vertical tras cada golpe.
 
 Para probarla: equilibra el péndulo (SWING-UP), marca la casilla y dale un golpecito con un lápiz o
 un dedo en la punta, de lado. Empieza suave y ve aumentando. Exporta la prueba.
@@ -173,7 +173,8 @@ un dedo en la punta, de lado. Empieza suave y ve aumentando. Exporta la prueba.
 La salida es la aceleración del brazo (°/s²):
 `u = Kp·α + Ki·∫α + Kd·dα/dt + Kbp·brazo + Kbv·velocidad_brazo`
 
-Los valores siguientes son **puntos de partida sin probar en tu péndulo**.
+Las ganancias finales del prototipo son **282 / 0 / 25 / 4 / 4** (juego `0g`). Los valores siguientes son
+puntos de partida para sintonizar desde cero.
 
 **Punto de partida según el modelo** (brazo 8 cm, péndulo 13.5 cm sin masa): **Kp 185, Ki 0, Kd 22,
 Kbp 3, Kbv 3**. En ese modelo, Kp por debajo de unos 123 no puede sostenerlo, y con las ganancias del

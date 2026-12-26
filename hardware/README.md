@@ -1,7 +1,77 @@
 # Hardware
 
-> 🚧 El hardware **aún no está comprado**. Esta lista y los pines son una propuesta de diseño y deben
-> validarse con los componentes reales (hojas de datos) antes de conectar.
+Componentes y conexiones del prototipo construido. Para el orden de montaje, sigue la [guía](../GUIA.md).
+
+![Plano de conjunto acotado en milímetros](../documentos/imagenes/plano.png)
+
+## Lista de componentes
+
+| Componente | Cantidad | Modelo usado y notas |
+|---|---|---|
+| Microcontrolador | 1 | ESP32 DevKit (ESP-WROOM-32), USB-C |
+| Motor paso a paso | 1 | StepperOnline 17HE15-1504S: NEMA 17 bipolar, 1.8° por paso, 1.5 A, 42 N·cm |
+| Driver | 1 | A4988 con disipador |
+| Encoder | 1 | C38S6G5-1000Z-G24N: 1000 P/R, salida NPN de colector abierto, 5 a 24 V, eje de 6 mm |
+| Fuente | 1 | Conmutada de 12 V |
+| Capacitor electrolítico | 1 | 100 µF, 25 V o más, entre VMOT y GND, cerca del driver |
+| Resistencias | 2 y 1 | Dos de 2.2 kΩ (señales del encoder) y una de 10 kΩ (ENABLE) |
+| Rodamiento | 1 | Apoya el eje del encoder en el brazo |
+| Placa perforada, borneras, cables y tornillos | | |
+
+### Piezas impresas en PLA
+
+| Pieza | Medidas [mm] |
+|---|---|
+| Base | 150 × 110 × 10 |
+| Torre | 76 × 76 × 173 |
+| Brazo | 67 × 39 × 60 |
+| Adaptador D2 (encoder a varilla) | 18 × 14 × 20 |
+| Varilla | 150 × 18 × 8 |
+
+**Pendiente:** agregar los archivos STL y las medidas del rodamiento y los tornillos.
+
+## Conexiones
+
+![Diagrama de conexiones](../documentos/imagenes/circuito.png)
+
+| De | A |
+|---|---|
+| Encoder A (verde) | GPIO 32, con 2.2 kΩ a 3V3 |
+| Encoder B (blanco) | GPIO 33, con 2.2 kΩ a 3V3 |
+| Encoder rojo / negro | 5 V (VIN) / GND |
+| Encoder Z | Sin conectar |
+| A4988 STEP / DIR | GPIO 25 / GPIO 26 |
+| A4988 ENABLE | GPIO 27, con 10 kΩ a 3V3 (motor apagado al arrancar) |
+| A4988 MS1, MS2, MS3 | 3V3 (1/16 de paso) |
+| A4988 RESET | Unido a SLEEP |
+| A4988 VDD / VMOT | 3V3 / 12 V |
+| A4988 1A-1B y 2A-2B | Una bobina del motor en cada par; identifícalas con el multímetro |
+| GND | Común a ESP32, driver, encoder y fuente |
+
+> ⚠️ Los pines del ESP32 soportan 3.3 V como máximo. Este encoder solo conecta la señal a tierra, por eso
+> basta con las resistencias a 3.3 V. Si usas otro que entregue 5 V, necesitas un convertidor de nivel.
+> Confirma los colores de los cables en la hoja de datos de tu encoder.
+
+<p align="center"><img src="../documentos/imagenes/electronica.jpg" width="480" alt="ESP32 y A4988 montados en placa perforada"></p>
+
+### Ajuste de corriente del A4988
+
+Ajusta el potenciómetro antes de conectar el motor. El voltaje de referencia depende de la resistencia
+de sensado del módulo ($R_s$):
+
+$$
+V_{ref} = I_{max} \cdot 8 \cdot R_s
+$$
+
+En el prototipo se limitó a 1 A por fase. Según tu módulo, eso equivale a:
+
+| $R_s$ | $V_{ref}$ para 1 A |
+|---|---|
+| 0.05 Ω | 0.40 V |
+| 0.068 Ω | 0.54 V |
+| 0.1 Ω | 0.80 V |
+
+**Nunca** conectes ni desconectes el motor con el driver encendido.
 
 ## Créditos del diseño mecánico
 
@@ -19,62 +89,3 @@ mecánico derivado (piezas 3D, planos) que se agregue a esta carpeta debe:
 
 **TODO:** al descargar los archivos originales, confirmar la autoría y la licencia exactas en la página del
 proyecto y anotarlas aquí.
-
-## Lista de componentes
-
-| # | Componente | Cantidad | Notas |
-|---|---|---|---|
-| 1 | Microcontrolador ESP32 (DevKit) | 1 | Usa el periférico PCNT para el encoder |
-| 2 | Motor paso a paso Nema 17 | 1 | Verificar corriente nominal de la bobina |
-| 3 | Driver A4988 | 1 | Microstepping 1/16 → 3200 pasos/vuelta |
-| 4 | Encoder incremental 1000 PPR (A/B) | 1 | 4000 cuentas/vuelta en cuadratura; ver nota de niveles lógicos |
-| 5 | Fuente 12 V / 2 A | 1 | Alimenta el motor (VMOT) |
-| 6 | Convertidor reductor (buck) 12 V → 5 V | 1 | Para alimentar el ESP32 y el encoder desde la misma fuente |
-| 7 | Capacitor electrolítico 100 µF (≥ 25 V) | 1 | Entre VMOT y GND del A4988, lo más cerca posible del driver |
-| 8 | Estructura mecánica impresa / ensamblada | — | Basada en el proyecto original (ver créditos) |
-| 9 | Cables, protoboard o placa perforada, conectores | — | |
-
-## Conexiones propuestas
-
-### ESP32 ↔ A4988
-
-| Señal | Pin ESP32 | Pin A4988 | Comentario |
-|---|---|---|---|
-| STEP | GPIO 25 | STEP | Pulsos generados por hardware/timer |
-| DIR | GPIO 26 | DIR | Sentido de giro |
-| ENABLE | GPIO 27 | ENABLE | Activo en bajo; permite apagar el motor por seguridad. **Recomendado:** resistencia de 10 kΩ de ENABLE a 3V3, para que el driver quede deshabilitado mientras el ESP32 arranca y el pin aún flota |
-| 3V3 | 3V3 | VDD | Alimentación lógica |
-| GND | GND | GND (lógica) | Tierra común |
-| — | — | MS1, MS2, MS3 → VDD | Los tres en alto = 1/16 de paso |
-| — | — | RESET ↔ SLEEP | Puenteados entre sí |
-| — | — | VMOT / GND | 12 V de la fuente + capacitor de 100 µF |
-| — | — | 1A, 1B, 2A, 2B | Bobinas del motor (verificar pares con multímetro) |
-
-### ESP32 ↔ encoder
-
-| Señal | Pin ESP32 |
-|---|---|
-| Fase A | GPIO 32 |
-| Fase B | GPIO 33 |
-| GND | GND |
-| Vcc encoder | Según el modelo (ver nota) |
-
-> ⚠️ **Niveles lógicos:** los pines del ESP32 toleran **3.3 V como máximo**. Muchos encoders de 1000 PPR se
-> alimentan a 5 V y sacan señales a 5 V (o de colector abierto). Hay que revisar la hoja de datos del modelo
-> comprado y, si hace falta, usar un convertidor de nivel o divisores resistivos / *pull-ups* a 3.3 V.
-
-### Ajuste de corriente del A4988
-
-Antes de conectar el motor, ajustar el potenciómetro del driver para limitar la corriente a la nominal del
-Nema 17. La fórmula depende de la resistencia de sensado del módulo ($R_s$):
-
-$$
-V_{ref} = I_{max} \cdot 8 \cdot R_s
-$$
-
-Verificar el valor de $R_s$ de la placa comprada (0.05 Ω o 0.068 Ω son habituales). **Nunca** conectar o
-desconectar el motor con el driver energizado.
-
-## Esquema eléctrico
-
-**Pendiente.** Se agregará un esquema (por ejemplo, en KiCad) cuando se confirmen los componentes definitivos.

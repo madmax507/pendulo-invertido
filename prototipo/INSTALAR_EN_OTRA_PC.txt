@@ -1,7 +1,7 @@
 PENDULO DE FURUTA - USARLO EN OTRA PC
 =====================================
 
-La carpeta que importa es "sintonia-matlab". Las demas son proyectos anteriores.
+La carpeta que importa es "sintonia-matlab". "versiones-anteriores" son proyectos previos.
 No hace falta ningun asistente ni programa de IA.
 
 QUE NECESITAS

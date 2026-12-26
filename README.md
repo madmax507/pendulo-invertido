@@ -4,13 +4,15 @@ Proyecto de control para estabilizar una varilla en posición vertical (hacia ar
 giratorio accionado por un motor paso a paso. Desarrollado como proyecto de Ingeniería Electromecánica,
 con fines de **portafolio** y **videos educativos**.
 
-> 🚧 **Proyecto en desarrollo.** El hardware aún no está comprado; por ahora el repositorio contiene
-> el modelado y (próximamente) la simulación y el firmware.
-
-<!-- Reemplazar por el GIF de la simulación / del prototipo real cuando exista -->
 <p align="center">
-  <em>[ Espacio reservado para el GIF de la simulación y del prototipo real ]</em>
+  <img src="documentos/imagenes/swing-up.gif" width="260" alt="El péndulo sube solo desde abajo y se equilibra">
+  <img src="documentos/imagenes/prototipo.jpg" width="333" alt="Prototipo con base y torre impresas, motor, encoder y varilla">
 </p>
+
+El prototipo está construido y funciona: se levanta solo desde abajo en unos 2.2 s, se ha mantenido
+equilibrado hasta 376 s y se recupera de golpes.
+
+**¿Quieres construir uno? Empieza por la [guía paso a paso](GUIA.md).**
 
 ## ¿Qué es?
 
@@ -25,31 +27,37 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 
 | Carpeta | Contenido |
 |---|---|
+| [`GUIA.md`](GUIA.md) | Pasos para replicar el péndulo |
+| [`hardware/`](hardware/README.md) | Lista de componentes, conexiones, plano y créditos del diseño mecánico |
+| [`prototipo/`](prototipo/README.md) | **Lo que corre en el montaje real:** firmware del ESP32, aplicación de MATLAB y datos de las pruebas |
+| [`sintonizacion/`](sintonizacion/README.md) | Ganancias finales, cómo se obtuvieron y resultados |
+| [`documentos/`](documentos) | [Informe](documentos/informe_furuta.pdf), [presentación](documentos/presentacion_furuta.pptx) e imágenes |
 | [`modelado/`](modelado/README.md) | Deducción por Lagrange, linealización, función de transferencia, polos y espacio de estados |
-| [`simulacion/`](simulacion/README.md) | Simulación en Python: sin control, PID, LQR y swing-up desde abajo, gráficas, animación e interfaz interactiva (marimo + plotly) |
-| [`firmware/`](firmware/README.md) | Firmware del ESP32 (PlatformIO): encoder por PCNT, pulsos STEP/DIR por temporizador, swing-up, PID y LQR |
-| [`prototipo/`](prototipo/README.md) | Montaje real: firmware, aplicación de sintonía en MATLAB y datos de las pruebas |
-| [`hardware/`](hardware/README.md) | Lista de componentes, conexiones y créditos del diseño mecánico |
-| [`sintonizacion/`](sintonizacion) | Notas y gráficas del ajuste de ganancias |
+| [`simulacion/`](simulacion/README.md) | Simulación en Python: sin control, PID, LQR y swing-up, con interfaz interactiva |
+| [`firmware/`](firmware/README.md) | Firmware experimental con LQR, derivado de la simulación. **No se ha probado en el montaje** |
 
-## Hardware previsto
+## Hardware
 
-- ESP32
-- Motor Nema 17 + driver A4988 (STEP/DIR), microstepping 1/16 → 3200 pasos/vuelta
-- Encoder incremental de 1000 PPR en el péndulo (cuadratura → 4000 cuentas/vuelta)
-- Sin encoder en el brazo: $\theta$ se estima contando pasos (puede derivar, por eso se hace *home* al arrancar)
-- Fuente de 12 V / 2 A
+- ESP32 DevKit
+- Motor NEMA 17 (17HE15-1504S) con driver A4988 a 1/16 de paso: 3200 pasos por vuelta
+- Encoder óptico de 1000 P/R en el péndulo: 4000 cuentas por vuelta
+- Fuente de 12 V
+- Estructura impresa en PLA
 
-## Estado del proyecto
+El brazo no lleva encoder: su posición se obtiene contando los pasos del motor.
 
-| Fase | Descripción | Estado |
-|---|---|---|
-| 1 | Estructura del repositorio | ✅ Hecha |
-| 2 | Simulación en Python (sin control, PID, LQR, swing-up desde abajo) + interfaz marimo/plotly | ✅ Hecha |
-| 3 | Firmware ESP32 (PCNT, STEP/DIR, swing-up/PID/LQR, lazo a 200 Hz) | ✅ Compila y su lógica de control coincide con la simulación · ⚠️ sin probar en hardware |
-| 4 | Publicación en GitHub | ⏳ Pendiente |
-| — | Compra de hardware, montaje y sintonía real | ⏳ Pendiente |
-| — | Interfaz web WiFi para ajustar ganancias | 📝 TODO |
+## Resultados
+
+**Proyecto terminado** en diciembre de 2026.
+
+| Medición | Resultado |
+|---|---|
+| Equilibrio más largo | 376 s, con golpes y 7 recuperaciones |
+| Error RMS, mejor corrida sin masa añadida | 0.46° (44.7 s) |
+| Error RMS con 50 g y ganancias escaladas | 0.37° (44.2 s) |
+| Tiempo típico para levantarse solo | 2.2 s |
+
+El detalle está en [`sintonizacion/`](sintonizacion/README.md) y en el [informe](documentos/informe_furuta.pdf).
 
 ## Créditos
 

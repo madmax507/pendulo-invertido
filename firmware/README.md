@@ -3,8 +3,10 @@
 Firmware en C++ (Arduino + PlatformIO) para el ESP32: lee el encoder del péndulo, mueve el brazo con un
 Nema 17 + A4988 y corre el lazo de control a 200 Hz con **swing-up**, **PID** y **LQR**.
 
-> ⚠️ **Estado: compila y la lógica de control está verificada contra la simulación, pero NO se ha probado en
-> hardware** (aún no está comprado). Ver la lista de comprobaciones pendientes al final antes de energizar el motor.
+> ⚠️ **Este no es el firmware del prototipo.** El que se usa en el montaje real está en
+> [`prototipo/sintonia-matlab/`](../prototipo/sintonia-matlab/README.md). Este compila y su lógica de control se
+> comparó con la simulación, pero **no se ha probado en el montaje**. Antes de energizar el motor, revisa la
+> lista de comprobaciones del final.
 
 ## Estructura
 
