@@ -1,4 +1,4 @@
-"""Genera firmware/include/parametros_sim.h a partir de parametros.py y del LQR.
+"""Genera firmware-experimental/include/parametros_sim.h a partir de parametros.py y del LQR.
 
 Así el firmware usa exactamente los mismos parámetros y ganancias que la simulación.
 Volver a correr este script cada vez que se cambie algo en parametros.py:
@@ -12,7 +12,7 @@ import numpy as np
 import parametros as p
 from controladores import lqr_discreto
 
-SALIDA = Path(__file__).parent.parent / "firmware" / "include" / "parametros_sim.h"
+SALIDA = Path(__file__).parent / "firmware-experimental" / "include" / "parametros_sim.h"
 
 
 def f(valor):

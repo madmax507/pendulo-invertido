@@ -1,6 +1,6 @@
 # Guía para replicar el péndulo
 
-Pasos para construir el péndulo, cargar el programa y equilibrarlo. Los detalles de diseño están en el
+Pasos para construir el péndulo, cargar el programa y equilibrarlo con la **versión final, que usa MATLAB**. Los detalles de diseño están en el
 [informe](documentos/informe_furuta.pdf).
 
 ## 1. Consigue los materiales

@@ -12,6 +12,9 @@ con fines de **portafolio** y **videos educativos**.
 El prototipo está construido y funciona: se levanta solo desde abajo en unos 2.2 s, se ha mantenido
 equilibrado hasta 376 s y se recupera de golpes.
 
+**La versión final usa MATLAB:** el control corre en el ESP32 y desde una aplicación de MATLAB se ajustan las
+ganancias y se ven las señales en vivo. Está en [`prototipo/sintonia-matlab/`](prototipo/sintonia-matlab/README.md).
+
 **¿Quieres construir uno? Empieza por la [guía paso a paso](GUIA.md).**
 
 ## ¿Qué es?
@@ -29,12 +32,11 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 |---|---|
 | [`GUIA.md`](GUIA.md) | Pasos para replicar el péndulo |
 | [`hardware/`](hardware/README.md) | Lista de componentes, conexiones, plano, [piezas para imprimir](hardware/piezas/README.md) y créditos del diseño mecánico |
-| [`prototipo/`](prototipo/README.md) | **Lo que corre en el montaje real:** firmware del ESP32, aplicación de MATLAB y datos de las pruebas |
+| [`prototipo/`](prototipo/README.md) | **Versión final, con MATLAB:** firmware del ESP32, aplicación y datos de las pruebas |
 | [`sintonizacion/`](sintonizacion/README.md) | Ganancias finales, cómo se obtuvieron y resultados |
 | [`documentos/`](documentos) | [Informe](documentos/informe_furuta.pdf), [presentación](documentos/presentacion_furuta.pptx) e imágenes |
 | [`modelado/`](modelado/README.md) | Deducción por Lagrange, linealización, función de transferencia, polos y espacio de estados |
-| [`simulacion/`](simulacion/README.md) | Simulación en Python: sin control, PID, LQR y swing-up, con interfaz interactiva |
-| [`firmware/`](firmware/README.md) | Firmware experimental con LQR, derivado de la simulación. **No se ha probado en el montaje** |
+| [`simulacion/`](simulacion/README.md) | Estudio previo en Python: PID, LQR y swing-up, y un firmware experimental. No hace falta para replicar el péndulo |
 
 ## Hardware
 

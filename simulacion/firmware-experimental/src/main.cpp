@@ -15,7 +15,7 @@
 //
 // TODO (pendiente): interfaz web WiFi para ajustar las ganancias. Idea: servidor HTTP asíncrono
 //   (ESPAsyncWebServer) en una tarea aparte, con sliders de Kp/Ki/Kd y botones g/x/h, que escriba
-//   en g_pid y g_usaLQR igual que hoy hace el comando Serial. Ver firmware/README.md.
+//   en g_pid y g_usaLQR igual que hoy hace el comando Serial. Ver simulacion/firmware-experimental/README.md.
 
 #include <Arduino.h>
 

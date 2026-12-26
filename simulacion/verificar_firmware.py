@@ -1,6 +1,6 @@
 """Verifica que la lógica de control del firmware (C++) calcula lo mismo que la simulación (Python).
 
-Compila firmware/src/controlador.cpp junto con firmware/pruebas/host_controlador.cpp para el PC, lo
+Compila firmware-experimental/src/controlador.cpp junto con firmware-experimental/pruebas/host_controlador.cpp para el PC, lo
 alimenta con miles de estados aleatorios y compara swing-up, LQR, V(x), captura, PID y limitación de u.
 No necesita el ESP32 ni PlatformIO, solo un compilador de C++ (g++, clang++ o ziglang).
 
@@ -19,7 +19,7 @@ from modelo import envolver, limitar_u, simular
 from controladores import PID, LQR, SwingUp, lqr_discreto
 
 RAIZ = Path(__file__).parent.parent
-FIRMWARE = RAIZ / "firmware"
+FIRMWARE = RAIZ / "simulacion" / "firmware-experimental"
 RTOL, ATOL = 2e-4, 2e-3          # el firmware usa float (32 bits), Python usa double
 
 

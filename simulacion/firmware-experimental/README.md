@@ -1,10 +1,10 @@
-# Firmware (ESP32)
+# Firmware experimental (ESP32)
 
 Firmware en C++ (Arduino + PlatformIO) para el ESP32: lee el encoder del péndulo, mueve el brazo con un
 Nema 17 + A4988 y corre el lazo de control a 200 Hz con **swing-up**, **PID** y **LQR**.
 
 > ⚠️ **Este no es el firmware del prototipo.** El que se usa en el montaje real está en
-> [`prototipo/sintonia-matlab/`](../prototipo/sintonia-matlab/README.md). Este compila y su lógica de control se
+> [`prototipo/sintonia-matlab/`](../../prototipo/sintonia-matlab/README.md). Este compila y su lógica de control se
 > comparó con la simulación, pero **no se ha probado en el montaje**. Antes de energizar el motor, revisa la
 > lista de comprobaciones del final.
 
@@ -23,10 +23,10 @@ Nema 17 + A4988 y corre el lazo de control a 200 Hz con **swing-up**, **PID** y 
 
 ## Compilar y subir
 
-Con la extensión **PlatformIO** de VS Code (abre la carpeta `firmware/`), o desde la terminal:
+Con la extensión **PlatformIO** de VS Code (abre la carpeta `simulacion/firmware-experimental/`), o desde la terminal:
 
 ```powershell
-cd firmware
+cd simulacion/firmware-experimental
 pio run                      # compilar
 pio run -t upload            # subir al ESP32 (por USB)
 pio device monitor           # monitor serie a 921600 baudios
