@@ -28,6 +28,7 @@ $u = \ddot{\theta}$, que el firmware integra para obtener velocidad y, de ahí, 
 | [`modelado/`](modelado/README.md) | Deducción por Lagrange, linealización, función de transferencia, polos y espacio de estados |
 | [`simulacion/`](simulacion/README.md) | Simulación en Python: sin control, PID, LQR y swing-up desde abajo, gráficas, animación e interfaz interactiva (marimo + plotly) |
 | [`firmware/`](firmware/README.md) | Firmware del ESP32 (PlatformIO): encoder por PCNT, pulsos STEP/DIR por temporizador, swing-up, PID y LQR |
+| [`prototipo/`](prototipo/README.md) | Montaje real: firmware, aplicación de sintonía en MATLAB y datos de las pruebas |
 | [`hardware/`](hardware/README.md) | Lista de componentes, conexiones y créditos del diseño mecánico |
 | [`sintonizacion/`](sintonizacion) | Notas y gráficas del ajuste de ganancias |
 

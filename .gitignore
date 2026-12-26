@@ -27,3 +27,7 @@ desktop.ini
 
 # ---------- marimo ----------
 __marimo__/
+
+# ---------- .NET / Visual Basic ----------
+bin/
+obj/

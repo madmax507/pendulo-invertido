@@ -1,0 +1,50 @@
+PENDULO INVERTIDO CON ESP32 - PID desde Python por USB
+=====================================================
+
+Contenido
+  pendulo-esp32/pendulo-esp32.ino   Sketch para el ESP32
+  pendulo-esp32/control-comms.hpp   Va en la misma carpeta que el .ino
+  python/pendulo_pid.py             Control PID (se ejecuta en la computadora)
+  python/control_comms.py           Comunicacion serie (del repo ShawnHymel/pendulum-pid)
+
+Basado en https://github.com/ShawnHymel/pendulum-pid (licencia 0BSD).
+
+1) ARDUINO IDE
+  - Placa: "esp32 by Espressif" -> ESP32 Dev Module
+  - Librerias: FastAccelStepper (gin66, version reciente) y ArduinoJson 6.x (NO la 7)
+  - Abre pendulo-esp32/pendulo-esp32.ino y subelo.
+
+2) CONEXIONES (cambialas al inicio del .ino si usas otros pines)
+  Encoder A (verde)  -> GPIO 32  + 2.2k a 3V3
+  Encoder B (blanco) -> GPIO 33  + 2.2k a 3V3
+  Encoder rojo/negro -> 5V (VIN) o 12V / GND
+  A4988 STEP -> GPIO 25     A4988 DIR -> GPIO 26
+  A4988 ENABLE -> GPIO 27   + 10k a 3V3
+  A4988 MS1, MS2, MS3 -> 3V3  (1/16)
+  A4988 RESET unido a SLEEP
+  A4988 VDD -> 3V3, VMOT -> 12V, 100uF entre VMOT y GND
+  GND comun entre todo.
+  Ajusta la corriente del A4988 (<= 1 A) ANTES de conectar el motor.
+
+3) PYTHON
+  pip install pyserial
+  Edita SERIAL_PORT en python/pendulo_pid.py (COM5, /dev/ttyUSB0...).
+  Prueba el motor (debe girar 90 grados):
+    python control_comms.py -p COM5 -b 500000 -c 2 -a 90 -d 1
+
+4) EQUILIBRAR
+  - Deja el pendulo colgando quieto y reinicia el ESP32 (0 grados = abajo).
+  - Ejecuta: python pendulo_pid.py
+  - Sostén el pendulo arriba y pulsa Enter.
+  - Si el brazo empuja hacia el lado en que cae: DIRECTION = -1
+  - Ajuste: primero K_P (K_I = K_D = 0), luego algo de K_D, y K_I solo si queda inclinado.
+
+Nota: el sketch no se pudo compilar para ESP32 al prepararlo; si el IDE
+da algun error, envia el mensaje para corregirlo.
+
+5) OPCION CON MARIMO (notebook con botones y graficas)
+  pip install marimo matplotlib pyserial
+  cd python
+  marimo edit pendulo_marimo.py
+  Se abre en el navegador: escribe el puerto, pulsa Conectar (pendulo colgando),
+  ajusta K_P/K_I/K_D, sostén el pendulo arriba y pulsa Iniciar.

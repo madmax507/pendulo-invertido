@@ -1,0 +1,59 @@
+PENDULO DE FURUTA - USARLO EN OTRA PC
+=====================================
+
+La carpeta que importa es "sintonia-matlab". Las demas son proyectos anteriores.
+No hace falta ningun asistente ni programa de IA.
+
+QUE NECESITAS
+-------------
+1. MATLAB de escritorio con su propia licencia (probado en R2026b). La aplicacion no usa
+   toolboxes; solo "abrir_pidtuner" necesita Control System Toolbox. Versiones anteriores
+   a R2026b no se han probado.
+2. Driver USB "CP210x" de Silicon Labs, si el ESP32 no aparece como puerto COM
+   (descargalo de la pagina oficial de Silicon Labs).
+3. Arduino IDE: SOLO si vas a volver a subir el firmware (otro ESP32 o cambios en config.h).
+
+USAR EL MISMO ESP32 (lo mas facil)
+----------------------------------
+El firmware y la inversion del encoder ya estan guardados en la placa. No subas nada.
+
+1. Descomprime el ZIP, por ejemplo en Documentos.
+2. Conecta el ESP32 por USB. Cierra cualquier Monitor Serie.
+3. Deja el pendulo colgando quieto.
+4. En MATLAB, abre la carpeta sintonia-matlab/matlab y escribe:
+
+       app = FurutaApp
+
+5. Elige el puerto COM (el numero puede ser distinto) y pulsa Conectar.
+6. Pulsa "Colgando aqui".
+7. En "Juego" elige 0g, pulsa Cargar y despues INICIAR o SWING-UP.
+
+SOLO SI SUBES EL FIRMWARE
+-------------------------
+1. Arduino IDE > Preferencias > "URLs adicionales de gestor de placas":
+       https://espressif.github.io/arduino-esp32/package_esp32_index.json
+2. Gestor de placas > instala "esp32 by Espressif Systems" version 3.x (probado: 3.3.12).
+   No se necesitan librerias.
+3. Abre sintonia-matlab/firmware/furuta_sintonia/furuta_sintonia.ino
+4. Placa "ESP32 Dev Module", elige el puerto y pulsa Subir.
+5. EN UN ESP32 NUEVO: la placa arranca sin la inversion del encoder. En la aplicacion marca
+   "Invertir encoder" (con tu montaje actual hizo falta) y repite la verificacion de signos
+   de la seccion 3 del README ANTES de activar el motor.
+
+SEGURIDAD AL MOVER EL MONTAJE
+-----------------------------
+- Revisa el cableado (seccion 1 del README) y la corriente del A4988 antes de encender 12 V.
+- Gira el brazo a mano +-270 grados y comprueba que los cables no se tensan.
+- Pulsa "Probar motor" y confirma que el brazo avanza unos 30 grados y regresa.
+- Inclina el pendulo y confirma el signo (seccion 3 del README).
+- Ten a mano el interruptor de 12 V.
+
+QUE HAY EN LA CARPETA
+---------------------
+sintonia-matlab/README.md                  manual completo
+sintonia-matlab/matlab/FurutaApp.m         aplicacion
+sintonia-matlab/matlab/juegos_ganancias.json   ganancias guardadas (0g: 282, 0, 25, 4, 4)
+sintonia-matlab/matlab/datos/              pruebas exportadas
+sintonia-matlab/matlab/Autoajuste.m        borrador sin integrar ni probar (se puede ignorar)
+sintonia-matlab/firmware/                  programa del ESP32
+sintonia-matlab/pruebas/                   pruebas en PC (opcionales)
